@@ -34,6 +34,7 @@ import {
   BLADEBURNER_EVENT_SECONDS,
   type BladeburnerDriftCity,
   bladeburnerAttemptDrift,
+  bladeburnerDriftCurveAt,
   bladeburnerDriftPath,
   bladeburnerDriftStart,
   bladeburnerEventDrift,
@@ -645,15 +646,26 @@ describe("the rule's horizon (#418): the plan's least expected time to the targe
     const attempts = work?.drift?.attempts as number;
     // Its cycle read: no Diplomacy at chaos 19.8 to 50 in its 18 attempts.
     expect(work?.diplomacySeconds).toBe(0);
-    const cycle = (work?.seconds as number) / (raid?.duty as number);
+    // Its count outlasting the horizon: its attempts the horizon's at its duty (the pricing's `horizonOf`), at most its
+    // count and regrowth. An action's ways and rests share one path, its fastest's (the most attempts in the horizon),
+    // and each one's chance is that path's over its own attempts. Since #424's reserve the horizon (the plain chain's
+    // time) is the shorter, so the count and regrowth no longer cap every rest's attempts alike: the fastest's path.
+    const horizonSeconds = work?.drift?.horizonSeconds as number;
+    const most = 20 + countGrowthPerSecond(action("Raid")) * horizonSeconds;
+    const raids = plans.filter((plan) => plan.work?.name === "Raid" && plan.work.drift !== undefined);
+    const attemptsOf = (plan: (typeof plans)[number]) =>
+      Math.min((horizonSeconds * plan.duty) / (plan.work?.seconds as number), most);
+    for (const plan of raids) expect(plan.work?.drift?.attempts).toBeCloseTo(attemptsOf(plan), 9);
+    const fastest = Math.max(...raids.map(attemptsOf));
     const path = bladeburnerDriftPath(
       start,
       reference,
-      [{ action: action("Raid"), chance: work?.drift?.chanceRead as number, attempts }],
-      attempts * cycle,
+      [{ action: action("Raid"), chance: work?.drift?.chanceRead as number, attempts: fastest }],
+      horizonSeconds,
       { charisma: who.skills.charisma, moves: true },
     );
-    expect(work?.chance).toBeCloseTo(path.chances[0] as number, 9);
+    const reached = bladeburnerDriftCurveAt(path.curve, attempts);
+    expect(work?.chance).toBeCloseTo(reached.successes / attempts, 9);
     // Worked by turns once New Tokyo falls under it (B4's choice by the ratio): Volhaven drained too.
     const volhaven = (each: { cities: BladeburnerDriftCity[] }) =>
       (each.cities.find((city) => city.name === "Volhaven") as BladeburnerDriftCity).population;
@@ -1328,9 +1340,28 @@ describe("the rule's figures (#418): the attempts' bound, the city's drift, the 
     const second = stepOf(hunter);
     const horizonSeconds = raid.work?.drift?.horizonSeconds as number;
     const tailRate = bladeburnerTailRate({ ...input, drift: { ...drift, horizonSeconds } });
+    // Its first stretch from the stamina read (#424): rested, so worked with no rest while the stamina is at ½ max or
+    // over (the rule's threshold), each attempt its cost less the regain over it, then the cycle; its count over the
+    // stretch at the attempt's own seconds, then at the cycle's. Bounty Hunter's after it as a next-best: none.
+    const work = raid.work as NonNullable<typeof raid.work>;
+    const worked = work.seconds + work.diplomacySeconds;
+    const drain = work.stamina - raid.regain * worked;
+    expect(drain).toBeGreaterThan(0);
+    const reserve = Math.floor((input.stamina - 0.5 * input.maxStamina) / drain) + 1;
+    const inStretch = bladeburnerAttemptsInCount(20, first.growth, worked);
+    const ahead = Math.min(reserve, inStretch);
+    const own =
+      inStretch <= reserve
+        ? inStretch
+        : ahead + bladeburnerAttemptsInCount(20 - ahead * (1 - first.growth * worked), first.growth, first.cycle.seconds);
     const secondsWith = (attempts: number) =>
       bladeburnerSecondsToRank(
-        { ...first.cycle, attempts: first.attempts, next: { ...second.cycle, attempts, tailRate } },
+        {
+          ...first.cycle,
+          attempts: own,
+          reserve: { attempts: ahead, seconds: worked, rest: 0 },
+          next: { ...second.cycle, attempts, tailRate },
+        },
         target.rank,
         target.target,
       );

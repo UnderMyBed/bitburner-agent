@@ -456,15 +456,24 @@ describe("the rule's choice under a target", () => {
       if (work === null) throw new Error("no work");
       const levelled = action(work.name);
       if (levelled === undefined) throw new Error(work.name);
+      const seconds = actionSeconds(levelled, 1, WHO);
       const step = bladeburnerCycleStep({
         chance: work.chance,
         gain: actionRankGain(levelled, 1, 1),
         loss: actionRankLoss(levelled, 1),
-        seconds: actionSeconds(levelled, 1, WHO),
+        seconds,
         duty: plan.duty,
         restRankPerSecond: plan.rest.rankPerSecond,
       });
-      return bladeburnerSecondsToRank(step, rank, 25);
+      // Its first stretch from the stamina read (#424): rested (the stamina at its max), worked with no rest while the
+      // stamina is at ½ max or over, each attempt its cost less the regain over it; its count unbounded here.
+      const drain = work.stamina - plan.regain * seconds;
+      const reserve = drain > 0 && plan.duty < 1 ? Math.floor((max - 0.5 * max) / drain) + 1 : 0;
+      return bladeburnerSecondsToRank(
+        reserve > 0 ? { ...step, reserve: { attempts: reserve, seconds, rest: 0 } } : step,
+        rank,
+        25,
+      );
     };
     // Each alone under the target: its best rest by the time, not the rate.
     const alone = (index: number, rank: number) =>
@@ -691,8 +700,11 @@ describe("a far target's counts (#392)", () => {
 
   test("a next-best no faster than the tail straight away isn't taken (#395's review): at 2,400, Tracking level 2", () => {
     // Without the condition, Raid level 1's next-best (slower than the tail) was taken: 3.713 h against 3.567.
+    // Since #424 each plan's first stretch from the stamina read (rested: its reserve worked with no rest), Raid level 1's
+    // the cheaper by it: Raid, then the tail straight away (3.510 h), its next-best not taken; Tracking's best 3.528 h.
     const near = chooseBladeburnerAction({ ...input, target: { rank: 2400, target: 2500 } });
-    expect(near.work).toMatchObject({ name: "Tracking", level: 2 });
+    expect(near.work).toMatchObject({ name: "Raid", level: 1 });
+    expect(near.toTarget?.next).toBeUndefined();
     expect(near).toEqual(bladeburnerPlansToTarget({ ...input, target: { rank: 2400, target: 2500 } })[0]);
     expect((near.toTarget?.seconds ?? 0) / 3600).toBeLessThan(3.6);
   });
@@ -919,5 +931,53 @@ describe("the stock in closed form (#395's review)", () => {
     expect(bladeburnerStockInClosedForm({ ...rising, tailRate: undefined }, 1000, 2500)).toBeNull();
     expect(bladeburnerStockInClosedForm({ ...rising, attempts: undefined }, 1000, 2500)).toBeNull();
     declined(rising, 1000, 1050);
+  });
+});
+
+describe("the stamina read's reserve (#424): the first stretch worked with no rest, then the step's own", () => {
+  // A cycle step (a work and its rest's share), and its reserve's attempts at the work's own seconds, no rest.
+  const cycle = bladeburnerCycleStep({ chance: 0.6, gain: 4, loss: 1, seconds: 30, duty: 0.5, restRankPerSecond: 0.002 });
+  const reserve = { attempts: 12, seconds: 30, rest: 0 };
+
+  test("a reserve of the step's own seconds and rest, or of no attempts, changes nothing (to its sums' order)", () => {
+    for (const [rank, target, attempts] of [
+      [0, 25, 40],
+      [150, 2500, 60],
+      [150, 400, Number.POSITIVE_INFINITY],
+    ] as const) {
+      const step = { ...cycle, attempts, tailRate: 0.02 };
+      const plain = bladeburnerSecondsToRank(step, rank, target, { closedForm: false });
+      const same = { ...step, reserve: { attempts: 12, seconds: cycle.seconds, rest: cycle.rest } };
+      expect(bladeburnerSecondsToRank(same, rank, target, { closedForm: false })).toBeCloseTo(plain, 6);
+      const none = { ...step, reserve: { ...reserve, attempts: 0 } };
+      expect(bladeburnerSecondsToRank(none, rank, target, { closedForm: false })).toBe(plain);
+    }
+  });
+
+  test("far from the target and the floor, in closed form: the reserve's seconds less, its rest's rank made up by the tail", () => {
+    const step = { ...cycle, attempts: 60, tailRate: 0.02 };
+    const [rank, target] = [5000, 400000];
+    const plain = bladeburnerStockInClosedForm(step, rank, target) as number;
+    const reserved = bladeburnerSecondsToRank({ ...step, reserve }, rank, target);
+    // Each reserve attempt: its rest's seconds saved, and its rest's rank left to the tail at its rate.
+    const saved = reserve.attempts * (cycle.seconds - reserve.seconds);
+    const owed = (reserve.attempts * (cycle.rest - reserve.rest)) / 0.02;
+    expect(plain).not.toBeNull();
+    expect(reserved).toBeCloseTo(plain - saved + owed, 6);
+  });
+
+  test("near the target, through the grid: shorter than the step's own, and Wald's bound under it", () => {
+    for (const attempts of [40, Number.POSITIVE_INFINITY]) {
+      const step = { ...cycle, attempts, tailRate: 0.02 };
+      const plain = bladeburnerSecondsToRank(step, 0, 25, { closedForm: false });
+      const withReserve = { ...step, reserve };
+      const reserved = bladeburnerSecondsToRank(withReserve, 0, 25, { closedForm: false });
+      expect(reserved).toBeLessThan(plain);
+      // Wald's bound with the reserve (its faster attempts first) under its time; the step's own bound over it here.
+      const { attempts: _a, tailRate: _t, ...bare } = withReserve;
+      const bound = bladeburnerSecondsToRankAtLeast(bare, 0, 25);
+      expect(bound).toBeLessThanOrEqual(reserved);
+      expect(bound).toBeLessThan(bladeburnerSecondsToRankAtLeast({ ...cycle }, 0, 25));
+    }
   });
 });
