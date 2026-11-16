@@ -947,7 +947,8 @@ function fluidSeconds(input: BladeburnerActionInput, { rank, target }: { rank: n
   // The plan's sequence, and Wald's bound on its time: the distance at its fastest piece's rise.
   const sequenceOf = (index: number) => {
     const fastest = candidates[index] as PlanCandidate;
-    const step = fastest.step as BladeburnerRankStep;
+    // Its own from the reading, the stamina's reserve with it (#424), as the rule's chain.
+    const step = (fastest.first ?? fastest.step) as BladeburnerRankStep;
     const own = counted(step);
     if (own === null) return bare(step);
     let second = -1;
@@ -960,7 +961,10 @@ function fluidSeconds(input: BladeburnerActionInput, { rank, target }: { rank: n
   const boundOf = (sequence: BladeburnerRankStep) => {
     let most = Math.max(0, tailRate);
     for (let each: BladeburnerRankStep | undefined = sequence; each !== undefined; each = each.next) {
-      most = Math.max(most, riseOf(each), each.next === undefined ? (each.tailRate ?? 0) : 0);
+      const reserve = each.reserve;
+      const reserved =
+        reserve !== undefined && reserve.attempts >= 1 ? (each.chance * each.gain + reserve.rest) / reserve.seconds : 0;
+      most = Math.max(most, riseOf(each), reserved, each.next === undefined ? (each.tailRate ?? 0) : 0);
     }
     return most > 0 ? distance / most : Number.POSITIVE_INFINITY;
   };
@@ -1170,6 +1174,11 @@ interface PlanCandidate {
    * the started attempt's time left; 0 for any other.
    */
   firstDiscount: number;
+  /**
+   * Its own step from the reading (#424): the stamina read's reserve first, its count's attempts with it; `step` is the
+   * plan as a next-best (from after another's count: no reserve read there). None: as `step`.
+   */
+  first?: BladeburnerRankStep;
 }
 
 /** Every plan `chooseBladeburnerAction` weighs, in the game's order, resting alone first. */
@@ -1516,6 +1525,24 @@ function planCandidates(
         const rate = mean / worked;
         // Its count bounds its attempts (#386's amendment): the next-best's after them (`fastestToTarget`).
         const step = { ...cycleStep, attempts: bladeburnerAttemptsInCount(read.count, growth, cycleStep.seconds) };
+        // The first stretch from the stamina read (#424): worked with no rest while the stamina is at the rule's
+        // threshold or over (½ max, `bladeburnerResting`), an attempt's cost charged as it completes (`Bladeburner.ts:
+        // 923`, `:1021`) and the regain each second through it (`:1384`); then the work-and-rest cycle. Its count's
+        // attempts over the stretch at the attempt's own seconds, then at the cycle's.
+        const drain = cost - regain * worked;
+        const reserve =
+          duty < 1 && drain > 0 && stamina >= 0.5 * maxStamina
+            ? Math.floor((stamina - 0.5 * maxStamina) / drain) + 1
+            : 0;
+        let first: BladeburnerRankStep | undefined;
+        if (reserve > 0) {
+          const inStretch = bladeburnerAttemptsInCount(read.count, growth, worked);
+          const ahead = Math.min(reserve, inStretch);
+          const left = read.count - ahead * (1 - growth * worked);
+          const attempts =
+            inStretch <= reserve ? inStretch : ahead + bladeburnerAttemptsInCount(left, growth, cycleStep.seconds);
+          first = { ...step, attempts, reserve: { attempts: ahead, seconds: worked, rest: 0 } };
+        }
         const hpLoss = actionHpLoss(action, level);
         const plan: BladeburnerActionPlan = {
           work: {
@@ -1548,6 +1575,7 @@ function planCandidates(
           step,
           name: action.name,
           firstDiscount: timeLeft === null ? 0 : seconds - timeLeft,
+          ...(first === undefined ? {} : { first }),
         });
       }
     }
@@ -1587,10 +1615,23 @@ function fastestToTarget(
     const pieces = steps
       .flatMap((each) => {
         const attempts = each.attempts ?? Number.POSITIVE_INFINITY;
-        const own = { rise: riseOf(each), most: attempts * (each.chance * each.gain + each.rest) };
+        // Its reserve's attempts (#424) at their own most a second, the rest at the step's.
+        const reserve = each.reserve === undefined ? 0 : Math.min(Math.floor(each.reserve.attempts), attempts);
+        const reserved =
+          each.reserve === undefined || !(reserve >= 1)
+            ? []
+            : [
+                {
+                  rise: (each.chance * each.gain + each.reserve.rest) / each.reserve.seconds,
+                  most: reserve * (each.chance * each.gain + each.reserve.rest),
+                },
+              ];
+        const own = { rise: riseOf(each), most: (attempts - reserve) * (each.chance * each.gain + each.rest) };
         // The analytic tail after it (#392), at the sustainable rate.
         const tail = each.next === undefined && each.tailRate !== undefined;
-        return tail ? [own, { rise: each.tailRate as number, most: Number.POSITIVE_INFINITY }] : [own];
+        return tail
+          ? [...reserved, own, { rise: each.tailRate as number, most: Number.POSITIVE_INFINITY }]
+          : [...reserved, own];
       })
       .filter((each) => each.rise > 0)
       .sort((a, b) => b.rise - a.rise);
@@ -1613,7 +1654,9 @@ function fastestToTarget(
           : [step]
         : [step, ...sequenceOf(step.next)];
   const leastOf = (candidate: PlanCandidate, bounded: boolean) => {
-    const { plan, step, name } = candidate;
+    const { plan, name } = candidate;
+    // The choice's from the reading with its reserve (#424); a next-best's without.
+    const step = bounded ? (candidate.first ?? candidate.step) : candidate.step;
     if (step === null) return aloneSeconds(plan);
     // The choice's (from the reading): less the seconds its first attempt saves (#421's ruling 3: the action under
     // way's time left), a bound still; the next-best's search is from after the plan's own count, none under way.
@@ -1698,7 +1741,9 @@ function fastestToTarget(
   };
   // A plan's expected time from the reading (#421's ruling 3): its walk's, less the seconds its first attempt saves
   // (the action under way's time left: the first attempt always runs, its draw the same, so exactly that less).
-  const secondsOf = ({ plan, step, name, firstDiscount }: PlanCandidate) => {
+  const secondsOf = ({ plan, step: read, name, firstDiscount, first }: PlanCandidate) => {
+    // Its own step from the reading, the stamina's reserve with it (#424).
+    const step = first ?? read;
     if (step === null) return aloneSeconds(plan);
     const bounded = (step.attempts ?? Number.POSITIVE_INFINITY) < Number.POSITIVE_INFINITY && name !== null;
     if (!bounded) return bladeburnerSecondsToRank(unbounded(step), rank, target) - firstDiscount;
