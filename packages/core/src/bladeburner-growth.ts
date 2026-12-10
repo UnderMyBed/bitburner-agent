@@ -412,6 +412,55 @@ export interface BlackOpsGrownTime {
  */
 export const BLADEBURNER_REPLAY_DEFAULT_SEED = bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1));
 
+/** A route's replays as its figure carries them, with the gate's verdict (`declined`, null where used). */
+function replaysOf(
+  replayed: BladeburnerRouteReplays,
+  declined: string | null,
+): NonNullable<BlackOpsGrownTime["replays"]> {
+  return {
+    count: replayed.replays,
+    seed: replayed.seed,
+    times: replayed.times,
+    seconds: replayed.seconds,
+    error: replayed.error,
+    fallbackSteps: replayed.fallbackSteps,
+    replaysWithFallback: replayed.replaysWithFallback,
+    leastRatios: replayed.leastRatios,
+    meanPathRebuilds: replayed.meanPathRebuilds,
+    used: declined === null,
+    declined,
+  };
+}
+
+/**
+ * A route's figures on another seed series (#428's ruling 4: B7's verdict on each of the gate's series, from the
+ * gate's routes): its mean path's timeline replayed there (its replays' count, the ratios measured) and the gate's
+ * verdict, `seconds` the replays' where used, else the mean path's; as `blackOpsRouteGrownEstimate` with that
+ * `replaySeed` (core's test). A route never replayed, its own figures.
+ */
+export function blackOpsRouteOnSeries(
+  route: BlackOpsGrownTime,
+  seed: number,
+): Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "secondsError" | "replays"> {
+  const timeline = ROUTE_TIMELINES.get(route);
+  const meanPathSeconds = route.meanPathSeconds ?? route.seconds;
+  if (timeline === undefined || route.replays == null) {
+    return {
+      seconds: route.seconds,
+      meanPathSeconds,
+      secondsError: route.secondsError ?? 0,
+      replays: route.replays ?? null,
+    };
+  }
+  const replayed = bladeburnerReplayRoute(timeline, { replays: route.replays.count, seed });
+  const declined = bladeburnerReplayDeclined(replayed);
+  return {
+    seconds: declined === null ? replayed.seconds : meanPathSeconds,
+    meanPathSeconds,
+    secondsError: declined === null ? replayed.error : 0,
+    replays: replaysOf(replayed, declined),
+  };
+}
 /**
  * The Black Ops' route with the competence's growth (#408, see above): from `at`'s rank and next Black Op, the reading
  * `input` and its combat figures `combat`, the skill points unspent `points`, the BitNode's skill cost
@@ -754,22 +803,7 @@ export function blackOpsRouteGrownEstimate(
     seconds,
     meanPathSeconds,
     secondsError: replayed !== null && declined === null ? replayed.error : 0,
-    replays:
-      replayed === null
-        ? null
-        : {
-            count: replayed.replays,
-            seed: replayed.seed,
-            times: replayed.times,
-            seconds: replayed.seconds,
-            error: replayed.error,
-            fallbackSteps: replayed.fallbackSteps,
-            replaysWithFallback: replayed.replaysWithFallback,
-            leastRatios: replayed.leastRatios,
-            meanPathRebuilds: replayed.meanPathRebuilds,
-            used: declined === null,
-            declined,
-          },
+    replays: replayed === null ? null : replaysOf(replayed, declined),
     rate: rateNow,
     path,
     solves,
