@@ -1212,9 +1212,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     expect(best).toBeGreaterThan(BAR_SECONDS);
     // Keeping's mean path (#428's ruling 3: its figure, keeping's replays unstable across seed series).
     expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(115.4, 1);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 55.4 s on CI run 48591480774 (the second
-    // series' B7 added, #431's round 3), so 208 s.
-  }, 208_000);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 41.5 s on CI run 48595040167 (the second
+    // series' B7 added, #431's round 3), so 156 s.
+  }, 156_000);
 
   test("BN7, combat 100: keep declines (the fallback), so both sides the mean path's; the shop's route by its mean path", () => {
     const { keep, after, timing, step } = solve(7);
@@ -1239,14 +1239,18 @@ describe("the playability under the route's replays (#423): the gate's figures, 
         `install now ${((timing.installNowSeconds as number) / HOUR).toFixed(1)} h against keep ` +
         `${(timing.keepSeconds / HOUR).toFixed(1)} h: ${timing.choice}`,
     );
-    // Re-stated (#428's ruling 2): the shop's route's replays decline on all 10 series on both machines (below), so its
-    // figure is the mean path's, 152.6 h at best, past the bar; on Linux CI 152.9 h (#423's ruling 9: the machines' `**`
-    // drift along the route), within the step's error (#406's, the mean path's own, printed).
+    // Re-stated (#428's ruling 3): the shop's route's replays decline on all 10 series on both machines (below), so its
+    // figure is the mean path's, 150.9 h at best, past the bar. The mean path is deterministic on each machine, so its
+    // bar is 3 × the machines' measured difference (#431's review row 4; #406's step error, printed, is B7's margin, not
+    // a regression bar): 543,261.6036415857 s on Windows and on Linux CI (run 48595040167), the same to the bit, so 0.
+    // (At #428's ruling 2 they were 152.6 h and 152.9 h.)
     const bestBN7 = timing.rebuildSeconds + (after.meanPathSeconds as number);
     console.log(
       `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h (${bestBN7} s); the step's error ${(step / HOUR).toFixed(2)} h`,
     );
-    expect(Math.abs(bestBN7 - 150.9 * HOUR)).toBeLessThanOrEqual(step);
+    const windows = 543261.6036415857;
+    const linux = 543261.6036415857;
+    expect(Math.abs(bestBN7 - windows)).toBeLessThanOrEqual(3 * Math.abs(windows - linux));
     expect(timing.rebuildSeconds + (after.meanPathSeconds as number)).toBeGreaterThan(BAR_SECONDS);
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 127 s.
   }, 127_000);
