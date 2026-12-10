@@ -2147,8 +2147,8 @@ interface CheckThreePick {
  * measurement (its ruling 3; `docs/architecture.md` §11): the stamina reserve moves neither plan's bias (step 1, the
  * error of the difference 69.9 min), and the tail priced at the state the mean path leaves after the stretches inverts
  * the order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
- * realisation by realisation. The fix needs the six cities' spread, not a mean: #421's term 1, the issue filed from
- * #424's ruling 3. Until then this pin stands.
+ * realisation by realisation. The fix needs the six cities' spread, not a mean: #421's term 1, #434. Until then this
+ * pin stands.
  */
 const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
 
@@ -2158,7 +2158,7 @@ const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
  * standard error): #418's bar. (b) Else the known loss, pinned, not excused: the rule's pick is main's at the same
  * reading (`CHECK_THREE_MAIN_PICK`: a different pick would be this PR's change), and the rule's loss (the walks' gap
  * the other way, max(0, −gap)) is at most the known one plus 3 errors of this gap (`CHECK_THREE_KNOWN_LOSS`: measured
- * by #424, its fix the issue filed from #424's ruling 3).
+ * by #424, its fix #434).
  */
 function checkThreeVerdict({
   gap,

@@ -604,7 +604,7 @@ export interface BladeburnerDriftResult {
  * city the path carries at its mean where B4 works the best of six the events spread apart (−0.063 rank a minute for
  * both plans, Bounty Hunter's chance 0.417 priced, 0.485 an attempt walked), and the state the stretches leave inverts
  * the plans' tails on its New Tokyo at its mean chaos past the threshold; both need the six's spread, not a mean
- * (#421's term 1, the issue filed from #424's ruling 3). In attempts one at a time to `BLADEBURNER_DRIFT_CHUNKS`,
+ * (#421's term 1, #434). In attempts one at a time to `BLADEBURNER_DRIFT_CHUNKS`,
  * past it in that many chunks, each chunk's attempts at the chance before each, as if linear over the chunk (the
  * success-moved effects, Raid's and the kills', at the chance at the chunk's start).
  */
