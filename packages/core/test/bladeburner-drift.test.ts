@@ -2143,9 +2143,12 @@ interface CheckThreePick {
 /**
  * The chain's known loss at check 3's reading (#421's ruling 6): measured at e416bfc (this test, 1,200 walks a plan,
  * seed 3861), the walks, following the rule's own chain, put Raid first 50.7 min ahead of the rule's Bounty Hunter
- * first (4,755.6 ± 17.6 against 4,806.3 ± 17.9 min, its gap's error 6.0), both priced 5,470.8. #424 is the fix: the
- * chain's stamina reserve (the first stretch shorter than its cycle prices) and its one tail rate after whatever the
- * earlier stretches left (Raid's drain lowering the tail's chances).
+ * first (4,755.6 ± 17.6 against 4,806.3 ± 17.9 min, its gap's error 6.0), both priced 5,470.8. #424 closed it by
+ * measurement (its ruling 3; `docs/architecture.md` §11): the stamina reserve moves neither plan's bias (step 1, the
+ * error of the difference 69.9 min), and the tail priced at the state the mean path leaves after the stretches inverts
+ * the order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
+ * realisation by realisation. The fix needs the six cities' spread, not a mean: #421's term 1, the issue filed from
+ * #424's ruling 3. Until then this pin stands.
  */
 const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
 
@@ -2154,7 +2157,8 @@ const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
  * the rule does beyond 3 errors (`gap`: the rival's walked time less the rule's plan's, walk by walk, `error` its
  * standard error): #418's bar. (b) Else the known loss, pinned, not excused: the rule's pick is main's at the same
  * reading (`CHECK_THREE_MAIN_PICK`: a different pick would be this PR's change), and the rule's loss (the walks' gap
- * the other way, max(0, −gap)) is at most the known one plus 3 errors of this gap (`CHECK_THREE_KNOWN_LOSS`, #424's).
+ * the other way, max(0, −gap)) is at most the known one plus 3 errors of this gap (`CHECK_THREE_KNOWN_LOSS`: measured
+ * by #424, its fix the issue filed from #424's ruling 3).
  */
 function checkThreeVerdict({
   gap,

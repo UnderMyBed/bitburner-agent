@@ -600,9 +600,11 @@ export interface BladeburnerDriftResult {
  * 150 to Typhoon's 2,500, the walks following the rule's own chain and its tail's mix (check 3, core's test), the rule
  * is pessimistic by 13.8% (Bounty Hunter first) and 15.0% (Raid first); the two plans tie in the chain (5,470.8 min),
  * the rule takes Bounty Hunter first (main's pick), and the walks put Raid first 50.7 ± 6.0 min ahead: a known loss of
- * the chain, pinned by check 3 (#421's ruling 6) and #424's to fix (the chain's stamina reserve, and its one tail rate
- * after whatever the earlier stretches left). And the city the path carries at its mean where B4 works the best of six
- * the events spread apart (Bounty Hunter's chance 0.417 priced, 0.485 an attempt walked: #423). In attempts one at a time to `BLADEBURNER_DRIFT_CHUNKS`,
+ * the chain, pinned by check 3 (#421's ruling 6). #424 closed it by measurement (its ruling 3): the tail's 17% is the
+ * city the path carries at its mean where B4 works the best of six the events spread apart (−0.063 rank a minute for
+ * both plans, Bounty Hunter's chance 0.417 priced, 0.485 an attempt walked), and the state the stretches leave inverts
+ * the plans' tails on its New Tokyo at its mean chaos past the threshold; both need the six's spread, not a mean
+ * (#421's term 1, the issue filed from #424's ruling 3). In attempts one at a time to `BLADEBURNER_DRIFT_CHUNKS`,
  * past it in that many chunks, each chunk's attempts at the chance before each, as if linear over the chunk (the
  * success-moved effects, Raid's and the kills', at the chance at the chunk's start).
  */
