@@ -726,20 +726,22 @@ export function bladeburnerDriftPath(
     // The time's own over its second half, the city worked's: the random events' mean and the decay.
     const half = cities.map((_, i) => (isWorked(i) ? dt / 2 : 0));
     if (dt > 0) applyEvents(cities, half, held);
+    // Diplomacy's hold on every city a played Raid fell into (#428's rulings 5 and 6): before B4's move, so the move
+    // sees them held, as it credits the city worked at the ceiling (`bladeburnerMostFactorCity`). B4 runs Diplomacy
+    // where it works (`bladeburner-cities.ts:300-309`; the replays hold it so, `bladeburner-replays.ts:394`), so the
+    // chaos a share's chance was priced at is the chaos the path carries. Holding a held city again costs nothing.
+    for (let k = 0; k < fellInto.length; k++) hold(fellInto[k] as number);
     // B4's order: the city first (the most chance factor, its chaos as it is), then Diplomacy there, to its ceiling.
     if (moves) {
       worked = bladeburnerMostFactorCity(cities, worked, raidAlone, start.ceiling);
       if (mixed) raidWorked = bladeburnerMostFactorCity(cities, raidWorked, true, start.ceiling);
     }
-    // Diplomacy's hold, each chunk: the city worked, Raid's own in a mix, and (#428's ruling 5) every city a played Raid
-    // fell into (B4 runs Diplomacy where it works, `bladeburner-cities.ts:300-309`; the replays hold it so,
-    // `bladeburner-replays.ts:394`), so the chaos its chance was priced at is the chaos the path carries.
+    // Diplomacy's hold, each chunk, on the city worked and Raid's own in a mix. Its time (`diplomacySeconds`) is only
+    // reported on the path: the grown estimate prices Diplomacy's time in the mix's own rate (each action's
+    // `diplomacySeconds` an attempt, from the rule's own curve, `bladeburner-actions.ts:1366-1393`), and no figure of it
+    // reads the path's (#428's ruling 6).
     hold(worked);
     if (mixed && raidWorked !== worked) hold(raidWorked);
-    for (let k = 0; k < fellInto.length; k++) {
-      const i = fellInto[k] as number;
-      if (i !== worked && !(mixed && i === raidWorked)) hold(i);
-    }
     curve.attempts.push((((parts[0]?.attempts ?? 0) / chunks) * (chunk + 1)) as number);
     curve.successes.push(successes[0] ?? 0);
     curve.diplomacy.push(diplomacySeconds);
@@ -873,7 +875,8 @@ export function bladeburnerMostFactorCity(
  * city with some is skipped: the game's Raid unavailable with none anywhere (`data/Operations.ts:147-150`; the replays
  * skip it, `bladeburner-replays.ts:389-393`). With `first` sure of some, all there: main's figures to the bit (its
  * chance there the drifted one, ×1). Each chance at Diplomacy's hold, as every chance on the path, and each city a share
- * fell into held there at the chunk's end (`fellInto`, #428's ruling 5: Diplomacy's time counted, as the city worked's);
+ * fell into held there at the chunk's end, before B4's move (`fellInto`, #428's rulings 5 and 6: Diplomacy's time
+ * counted on the path, as the city worked's, and only reported there);
  * the cities Raid falls past aren't the events' worked ones.
  */
 function raidPlayed(
@@ -884,7 +887,7 @@ function raidPlayed(
   attempts: number,
   linear: (from: number, to: number) => number,
   { ceiling }: { ceiling: number },
-  /** The cities a share fell into, added to (Diplomacy's hold there at the chunk's end, #428's ruling 5). */
+  /** The cities a share fell into, added to (Diplomacy's hold there before B4's move, #428's rulings 5 and 6). */
   fellInto: number[],
 ): number {
   let left = 1;

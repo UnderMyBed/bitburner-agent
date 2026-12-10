@@ -973,10 +973,17 @@ describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, 
     const held = 0.2 * (cityChanceFactor({ population: 0.3e9, chaos: 50 }) / cityChanceFactor(reference));
     expect(named(own.state, "Volhaven").population / (0.3e9 * scale(held) ** 0.5) - 1).toBeCloseTo(0, 12);
     expect(own.chances[0]).toBeCloseTo(0.5 * -Math.expm1(-p) + 0.5 * held, 12);
-    // And held there at the chunk's end (#428's ruling 5), Diplomacy's time counted, as in the cities worked: the chaos
-    // the path carries is the chaos its chance was priced at.
+    // And held there at the chunk's end, before B4's move (#428's rulings 5 and 6), Diplomacy's time counted, as in the
+    // cities worked: the chaos the path carries is the chaos its chance was priced at.
     expect(named(own.state, "Volhaven").chaos).toBeCloseTo(50, 9);
-    expect(own.diplomacySeconds).toBeGreaterThan(path.diplomacySeconds);
+    // Its time exactly: Volhaven's half attempt of Raid takes its chaos 200 to 200·e^(E[ln(1 + U/100)]/2), U 1..5 (past
+    // the hold, the log's mean), and Diplomacy takes it to 50 at 60 s an action, each ×(1 − (cha^0.045 + cha/1000)/100)
+    // at charisma 50. Nothing else here is over 50 (`path`'s none). The path only reports this time: the grown estimate
+    // prices Diplomacy's in the mix's own rate (#428's ruling 6), so this test is what pins it.
+    const raided = 200 * Math.exp(0.5 * logScaleMean(1, 5));
+    const keep = 1 - (50 ** 0.045 + 50 / 1e3) / 100;
+    expect(path.diplomacySeconds).toBe(0);
+    expect(own.diplomacySeconds).toBeCloseTo((60 * Math.log(50 / raided)) / Math.log(keep), 9);
   });
 
   test("the rest cascades down B4's order past every city tried (#428's ruling 4): three cities, two unsure", () => {

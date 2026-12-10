@@ -1058,8 +1058,9 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
 
   test("the same figures after other solves (#420's ruling 3): no state carried between them", () => {
     // The CI case as the test above solved it, then BN7 at combat 300 (its own drift paths and solves, kept in core's
-    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 105.8 h as is and 73.7 h
-    // installing, both by the mean path (#428's ruling 5; 121.2 h and 74.8 h by the replays at its ruling 4, 106.4 h and
+    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 105.2 h as is and 73.5 h
+    // installing, both by the mean path (#428's ruling 6; 105.8 h and 73.7 h at its ruling 5, 121.2 h and 74.8 h by the
+    // replays at its ruling 4, 106.4 h and
     // 69.4 h at its ruling 3, 116.1 h and 78.3 h by the mean path
     // at its ruling 2, 155.5 h and 113.6 h before it, #423 below, on d4fc1e5 too); the 152.4 h and 115.6 h #418 stated were measured before its
     // round 4 (moved Raid an attempt at a time in the rule and in the grown estimate), not another order's.
@@ -1083,8 +1084,8 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
     const first = solved.get("6 100") ?? caseOf(6, 100);
     caseOf(7, 300);
     expect(caseOf(6, 100)).toEqual(first);
-    // Keeping's replays decline on every series (#428's ruling 5, below): B7 installs, by the mean paths, on every series
-    // (the gate's test, below).
+    // Keeping's replays decline on this, the first series (#428's ruling 6): B7 installs by the mean paths here, and on
+    // every series (the gate's test, below).
     expect(first.choice).toBe("install");
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 28.1 s on CI run 43768474882, so 106 s.
   }, 106_000);
@@ -1161,7 +1162,7 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     expect(after.seconds).toBe(r.seconds);
     // The path's last point the figure: the replays' re-priced path.
     expect(after.path.at(-1)?.seconds).toBeCloseTo(after.seconds, 3);
-    // Keeping's replays decline on all 10 series, but some sit within one fallback of the bound (the gate's test, below),
+    // Keeping's replays decline on 9 of the 10 series, some within one fallback of the bound (the gate's test, below),
     // so B7's method on this one is printed, not asserted (#428's rulings 4 and 5); its install verdict is asserted on
     // all 10 series (the gate's test). Each method's own figures hold here.
     const best = timing.rebuildSeconds + after.seconds;
@@ -1191,12 +1192,12 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     );
     // Installing (on every series: the gate's test, below).
     expect(timing.choice).toBe("install");
-    // Re-stated (#428's ruling 5): 68.75 h (± 0.89 h) at best, first-order on its replays with the install's rebuild,
+    // Re-stated (#428's ruling 6): 68.81 h (± 0.89 h) at best, first-order on its replays with the install's rebuild,
     // still past the bar; within 3 of its error.
-    expect(Math.abs(best - 68.75 * HOUR)).toBeLessThanOrEqual(3 * (after.secondsError ?? 0));
+    expect(Math.abs(best - 68.81 * HOUR)).toBeLessThanOrEqual(3 * (after.secondsError ?? 0));
     expect(best).toBeGreaterThan(BAR_SECONDS);
-    // Keeping's mean path (#428's ruling 5: its figure, keeping's replays declined).
-    expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(105.8, 1);
+    // Keeping's mean path (#428's ruling 6: its figure, keeping's replays declined on this series).
+    expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(105.2, 1);
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 22.8 s on CI run 48626659600 (#428's ruling
     // 5's hold; 34.9 s at its ruling 4 on run 48608719217), so 86 s.
   }, 86_000);
@@ -1237,16 +1238,16 @@ describe("the playability under the route's replays (#423): the gate's figures, 
       `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h (${bestBN7} s); the step's error ${(step / HOUR).toFixed(2)} h`,
     );
     const windows = {
-      "6 keep": 380862.8570356956,
-      "6 best": 265244.0788854035,
-      "7 keep": 803566.5318257299,
-      "7 best": 453906.5785769936,
+      "6 keep": 378797.23704570846,
+      "6 best": 264461.516406276,
+      "7 keep": 809836.0290613144,
+      "7 best": 455036.2217210551,
     };
     const linux = {
-      "6 keep": 380862.85703569563,
-      "6 best": 265244.0788854038,
-      "7 keep": 803566.5318257298,
-      "7 best": 453906.51395739353,
+      "6 keep": 378797.23704570846,
+      "6 best": 264461.516406276,
+      "7 keep": 809836.0290613144,
+      "7 best": 455036.2217210551,
     };
     const spread = Math.max(
       ...(Object.keys(windows) as (keyof typeof windows)[]).map((key) => Math.abs(windows[key] - linux[key])),
@@ -1311,6 +1312,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     const passes = new Map<string, number>();
     const choices = new Map<number, string[]>();
     const totals: string[] = [];
+    // The rows whose count is asserted, each with its series near the bound (asserted none, below).
+    const ASSERTED = new Set(["7 keep", "7 best"]);
+    const nears = new Map<string, string[]>();
     for (const bitNode of [6, 7]) {
       const { keep, after, rebuildSeconds, fineDifference } = solveGate(bitNode);
       // The mean paths' route totals, every digit (#428's ruling 4: the BN7 bar's spread, Windows against Linux CI).
@@ -1352,6 +1356,8 @@ describe("the playability under the route's replays (#423): the gate's figures, 
           `BN${bitNode} ${label}: ${used}/10 [${verdicts.join(" ")}]` +
             (near.length > 0 ? `; within one fallback of the bound: ${near.join(", ")} (printed, not asserted)` : ""),
         );
+        // An asserted row's condition (#428's rulings 5 and 6): no series within one fallback of the bound.
+        if (ASSERTED.has(`${bitNode} ${label}`)) nears.set(`${bitNode} ${label}`, near);
       }
       const verdicts = Array.from({ length: 10 }, (_, k) =>
         blackOpsInstallChoice({
@@ -1388,6 +1394,8 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     // fallback, the shop's at 6 to 13 (Windows) and 7 to 13 (Linux CI, run 48626659600).
     expect(passes.get("7 keep")).toBe(0);
     expect(passes.get("7 best")).toBe(0);
+    // And each asserted row's own condition, on this machine (#428's ruling 6): none of its series near the bound.
+    for (const row of ASSERTED) expect(nears.get(row), `BN${row}`).toEqual([]);
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 71.1 s on CI run 48626659600 (#428's ruling
     // 5's hold; 128.3 s at its ruling 4 on run 48608719217), so 267 s.
   }, 267_000);
