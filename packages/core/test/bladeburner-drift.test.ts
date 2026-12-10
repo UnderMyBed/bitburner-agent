@@ -973,6 +973,10 @@ describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, 
     const held = 0.2 * (cityChanceFactor({ population: 0.3e9, chaos: 50 }) / cityChanceFactor(reference));
     expect(named(own.state, "Volhaven").population / (0.3e9 * scale(held) ** 0.5) - 1).toBeCloseTo(0, 12);
     expect(own.chances[0]).toBeCloseTo(0.5 * -Math.expm1(-p) + 0.5 * held, 12);
+    // And held there at the chunk's end (#428's ruling 5), Diplomacy's time counted, as in the cities worked: the chaos
+    // the path carries is the chaos its chance was priced at.
+    expect(named(own.state, "Volhaven").chaos).toBeCloseTo(50, 9);
+    expect(own.diplomacySeconds).toBeGreaterThan(path.diplomacySeconds);
   });
 
   test("the rest cascades down B4's order past every city tried (#428's ruling 4): three cities, two unsure", () => {
