@@ -384,30 +384,15 @@ export function blackOpsInstallTiming({
   const afterAt = (fine: boolean) => afterRoute(fine).seconds;
   const kept = keepRoute(false);
   const after = afterRoute(false);
-  // #423's ruling 7: both sides by one method. The replays' figures only where both passed the gate on the one seed
-  // series; else both the mean path's (a replay figure against a pessimistic mean path would lean toward installing).
-  const { keep: keptSeconds, other: afterRouteSeconds, method } = bladeburnerComparedFigures(kept, after);
-  const keepSeconds = finish + keptSeconds;
-  const afterSeconds = afterRouteSeconds;
-  const installNowSeconds = installable ? rebuildSeconds + afterSeconds : null;
-  // #406's rule: the difference's error at the step, measured against an eighth of it where installing leads (keeping
-  // never: no error to beat). A difference never at the eighth (an error of Infinity, or NaN) keeps.
-  // #423: the step's error on the mean path's figures (the eighth's are its own), and the replays' error of the
-  // difference: both sides replayed on one seed series, so the draws they share cancel in the pairs; 3 standard errors
-  // of the paired difference (`replaysErrorSeconds`) added to the step's.
-  let marginSeconds: number | null = null;
-  const replaysErrorSeconds = method === "replays" ? pairedError(kept.replays?.times, after.replays?.times) : 0;
-  if (installNowSeconds !== null && installNowSeconds < keepSeconds) {
-    const keepMean = finish + (kept.meanPathSeconds ?? kept.seconds);
-    const installMean = rebuildSeconds + (after.meanPathSeconds ?? after.seconds);
-    marginSeconds = Number.isFinite(keepSeconds)
-      ? Math.abs(keepMean - installMean - (keepAt(true) - (rebuildSeconds + afterAt(true)))) + 3 * replaysErrorSeconds
-      : 0;
-  }
-  const choice =
-    installNowSeconds !== null && marginSeconds !== null && keepSeconds - installNowSeconds > marginSeconds
-      ? "install"
-      : "keep";
+  const { keepSeconds, afterSeconds, installNowSeconds, choice, marginSeconds, method, replaysErrorSeconds } =
+    blackOpsInstallChoice({
+      kept,
+      after,
+      finish,
+      rebuildSeconds,
+      installable,
+      fineDifference: () => keepAt(true) - (rebuildSeconds + afterAt(true)),
+    });
   return {
     keepSeconds,
     rebuildSeconds,
@@ -425,6 +410,56 @@ export function blackOpsInstallTiming({
       installNow: installable ? (after.moneyLostPerSecond ?? null) : null,
     },
   };
+}
+
+/**
+ * B7's verdict on its two routes' figures (`blackOpsInstallTiming`'s, and #428's ruling 4: the gate's routes on each
+ * seed series, `blackOpsRouteOnSeries`): keep (`finish`, a rebuild under way, then `kept`) against install now (the
+ * rebuild, then `after`), both sides by one method; `fineDifference`, keep − install now at an eighth of the step
+ * (#406), asked only where installing leads. Game seconds.
+ */
+export function blackOpsInstallChoice({
+  kept,
+  after,
+  finish,
+  rebuildSeconds,
+  installable,
+  fineDifference,
+}: {
+  kept: Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "replays">;
+  after: Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "replays">;
+  finish: number;
+  rebuildSeconds: number;
+  installable: boolean;
+  fineDifference: () => number;
+}): Pick<
+  BlackOpsInstallTiming,
+  "keepSeconds" | "afterSeconds" | "installNowSeconds" | "choice" | "marginSeconds" | "method" | "replaysErrorSeconds"
+> {
+  // #423's ruling 7: both sides by one method. The replays' figures only where both passed the gate on the one seed
+  // series; else both the mean path's (a replay figure against a pessimistic mean path would lean toward installing).
+  const { keep: keptSeconds, other: afterSeconds, method } = bladeburnerComparedFigures(kept, after);
+  const keepSeconds = finish + keptSeconds;
+  const installNowSeconds = installable ? rebuildSeconds + afterSeconds : null;
+  // #406's rule: the difference's error at the step, measured against an eighth of it where installing leads (keeping
+  // never: no error to beat). A difference never at the eighth (an error of Infinity, or NaN) keeps.
+  // #423: the step's error on the mean path's figures (the eighth's are its own), and the replays' error of the
+  // difference: both sides replayed on one seed series, so the draws they share cancel in the pairs; 3 standard errors
+  // of the paired difference (`replaysErrorSeconds`) added to the step's.
+  let marginSeconds: number | null = null;
+  const replaysErrorSeconds = method === "replays" ? pairedError(kept.replays?.times, after.replays?.times) : 0;
+  if (installNowSeconds !== null && installNowSeconds < keepSeconds) {
+    const keepMean = finish + (kept.meanPathSeconds ?? kept.seconds);
+    const installMean = rebuildSeconds + (after.meanPathSeconds ?? after.seconds);
+    marginSeconds = Number.isFinite(keepSeconds)
+      ? Math.abs(keepMean - installMean - fineDifference()) + 3 * replaysErrorSeconds
+      : 0;
+  }
+  const choice =
+    installNowSeconds !== null && marginSeconds !== null && keepSeconds - installNowSeconds > marginSeconds
+      ? "install"
+      : "keep";
+  return { keepSeconds, afterSeconds, installNowSeconds, choice, marginSeconds, method, replaysErrorSeconds };
 }
 
 /**

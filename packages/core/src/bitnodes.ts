@@ -249,15 +249,33 @@ export function knownBitNodes(): number[] {
  * the most bound, 5e-8 past it on Linux, ruling 9's `**` drift): unstable across seed series and machines, so it is
  * stated by its mean path, 182.6 h (×3.37); keeping's replays decline on all 10, so B7 compares the two by the mean path's 218.6 h
  * and 182.6 h. Both past the bar: unplayable, BN6 nearer.
+ *
+ * Since #428 the mean path works a mix's Raid in its own city, the best with a community, and the rest in theirs, as the
+ * brain does over its readings (B4 moves the whole plan, one action, each reading: Raid where it can run) and as the
+ * rule's pricing and the replays already did: until then it moved the whole mix to the most-factor city, where 61% of
+ * the Raid-mixed time had no community, Raid's share earning nothing there (pooled over the pilot's BN6 solves, about
+ * 1,067 h, not one route's). Since #428's ruling 3 the mix's Raid city is chosen before a step and carried to the next;
+ * since its ruling 4 Raid's attempts go where B4 and the game send them: those where its city has a community there,
+ * the rest down B4's order to the cities that have one, each share's effects in its own city, none with none anywhere
+ * (as the game and the replays have it); since its ruling 5 every city a share fell into is held at Diplomacy's
+ * ceiling at the chunk's end, as Raid's own city is, and since its ruling 6 before B4's move. The mean paths: BN6
+ * 105.2 h as is and 73.5 h installing now (were 155.5 h and 113.6 h before #428), BN7 225.0 h and 126.4 h. The gate on
+ * the 10 seed series, the same verdicts on Windows and Linux CI: BN6's best case passes on all 10, 68.8 h at best
+ * first-order on its replays with the install's rebuild (68.81 ± 0.89 h on the first series; ×1.27 the bar);
+ * keeping's replays decline on 9 of 10, so it is stated by its mean path, 105.2 h; BN7's two decline on all 10, so
+ * stated by their mean paths, 126.4 h at best (×2.33). BN6's two have series within one fallback of the bound, so their
+ * counts are printed, not asserted (#428's ruling 5). B7 installs in both, on all 10 series: by the mean paths (BN6
+ * 73.5 h installing now against 105.2 h; BN7 126.4 h against 225.0 h), by the replays on BN6's tenth (69.9 h against
+ * 107.0 h). Both past the bar: unplayable, BN6 nearer.
  */
 const NO_WIN_ROUTE: ReadonlyMap<number, string> = new Map([
   [
     6,
-    "no win route yet: the Black Ops' grown estimate is past the campaign's bar even with the Bladeburners' shop installed (#423: 76.8 h at best, first-order, the bar 54.2 h)",
+    "no win route yet: the Black Ops' grown estimate is past the campaign's bar even with the Bladeburners' shop installed (#428: 68.8 h at best, first-order, the bar 54.2 h)",
   ],
   [
     7,
-    "no win route yet: the Black Ops' grown estimate at BN7's multipliers is past the campaign's bar even with the Bladeburners' shop installed (#423: 182.6 h at best by its mean path; its route's replays declined on Linux CI on all 10 series, 9/10 on Windows: unstable across seed series and machines; the bar 54.2 h)",
+    "no win route yet: the Black Ops' grown estimate at BN7's multipliers is past the campaign's bar even with the Bladeburners' shop installed (#428: 126.4 h at best by its mean path; its route's replays declined on all 10 series on both machines; the bar 54.2 h)",
   ],
 ]);
 /** Why BN7 is skipped (#367, #398, #411): the Black Ops' grown estimate at its multipliers past the bar, the shop in. */

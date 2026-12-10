@@ -417,8 +417,11 @@ const CHAOS_DECAY = 0.0001;
 function applyEvents(
   cities: BladeburnerDriftCity[],
   steps: readonly number[],
-  /** The city worked and Diplomacy's hold there: a riot on a chaos held taken at its log's mean (`RIOT_LOG`). */
-  held: { index: number; ceiling: number } | null = null,
+  /**
+   * The city worked and Diplomacy's hold there: a riot on a chaos held taken at its log's mean (`RIOT_LOG`); `also`,
+   * Raid's own city in a mixed path (#428), held too.
+   */
+  held: { index: number; ceiling: number; also?: number } | null = null,
 ): void {
   const n = cities.length;
   let sentPopulation = 0;
@@ -465,7 +468,7 @@ function applyEvents(
     // riot reaches, 1 − e^−λ (λ = 0.2 × the city's events), born at 1.125 halfway through, so half the decay.
     const mix = mixOf(city);
     const riots = n < 2 ? 0 : rate * 0.2;
-    const atHold = held !== null && held.index === i ? held.ceiling : Number.POSITIVE_INFINITY;
+    const atHold = held !== null && (held.index === i || held.also === i) ? held.ceiling : Number.POSITIVE_INFINITY;
     // In place: the path's own copies (`copyCity`).
     const cohorts = mix.cohorts;
     for (const cohort of cohorts) {
@@ -511,6 +514,11 @@ export interface BladeburnerDriftState {
   worked: number;
   /** The chaos the worked city is held at by Diplomacy (50, or the chaos read over it). */
   ceiling: number;
+  /**
+   * Raid's own city in the grown estimate's mixed path (#428's ruling 3): where its last step left it, carried to the
+   * next. Absent, the city worked's; only a path `played` sets it.
+   */
+  raidWorked?: number;
 }
 
 /** A part of the work on the path: an action, its chance at the reference city `reference`, and its attempts. */
@@ -608,9 +616,19 @@ export function bladeburnerDriftPath(
     moves,
     chunks: given,
     exactRaid,
+    played = false,
   }: {
     charisma: number;
     moves: boolean;
+    /**
+     * The grown estimate's path, as the brain plays it (#428's ruling 3): a mix's Raid in its own city from before the
+     * first chunk, carried across steps (`raidWorked`); Raid's attempts where it has a community, the rest down B4's
+     * order to the cities that have, each share's effects in its own city, none with none anywhere (`raidPlayed`; the
+     * game's Raid unavailable then, `data/Operations.ts:147-150`; the replays skip it, `bladeburner-replays.ts:389-393`).
+     * Absent (the rule's `driftCurve`, so the live rule unchanged), main's path. A path of one action is the same either
+     * way while its city has a community for sure (core's test).
+     */
+    played?: boolean;
     /**
      * The chunks at most: absent, `BLADEBURNER_DRIFT_CHUNKS`; the grown estimate's steps fewer, its own. Raid with
      * the moves an attempt at a time whatever is given (`BLADEBURNER_DRIFT_EXACT_RAID`).
@@ -633,29 +651,71 @@ export function bladeburnerDriftPath(
   let diplomacySeconds = 0;
   // Raid alone (the rule's own pricing of it): the cities with communities only.
   const raidAlone = parts.length > 0 && parts.every((part) => part.action.name === "Raid");
+  // Raid with other actions (#428: the grown estimate's mix): Raid's share in its own city, B4's with Raid there (as the
+  // rule's `driftCurve` prices it, Raid's path alone), the others' in theirs, the brain's play over its readings (B4
+  // moves the whole plan, one action, each reading: to a city with communities where Raid's plan is the faster, back
+  // where another's is). Each moved after each chunk, as a path alone is. Raid's starts at the city worked; `played`
+  // (#428's ruling 3), at B4's with Raid there before the first chunk, from where the last step left it.
+  const mixed = !raidAlone && parts.some((part) => part.action.name === "Raid");
+  let raidWorked = worked;
+  if (mixed && played) {
+    raidWorked = start.raidWorked ?? worked;
+    if (moves) raidWorked = bladeburnerMostFactorCity(cities, raidWorked, true, start.ceiling);
+  }
+  const workedBy = (part: BladeburnerDriftPart) => (mixed && part.action.name === "Raid" ? raidWorked : worked);
+  const isWorked = (i: number) => i === worked || (mixed && i === raidWorked);
   const curve = { attempts: [0], successes: [0], diplomacy: [0] };
+  const fellInto: number[] = [];
+  // Diplomacy's hold on city `i` at a chunk's end: its chaos's cohorts over the ceiling taken to it, their time counted.
+  const hold = (i: number) => {
+    const here = cities[i] as BladeburnerDriftCity;
+    if (!(here.chaos > 0 && keep > 0 && keep < 1)) return;
+    const mix = mixOf(here);
+    let spent = 0;
+    const cohorts = mix.cohorts.map((cohort) => {
+      if (!(cohort.chaos > start.ceiling)) return cohort;
+      spent += (cohort.mass * DIPLOMACY_SECONDS * Math.log(start.ceiling / cohort.chaos)) / Math.log(keep);
+      return { mass: cohort.mass, chaos: start.ceiling };
+    });
+    if (spent > 0) {
+      diplomacySeconds += spent;
+      setMix(here, { zero: mix.zero, cohorts });
+    }
+  };
   for (let chunk = 0; chunk < chunks; chunk++) {
     // The time's own over the chunk's first half, the attempts, then its second half (Strang's splitting, second order
     // in the chunk: at a chunk's end alone the attempts saw the population before the events' inflow, the drained city's
     // chance low by 9% over 10 h at 64 chunks, against walks of the game's draws). The city worked only: the others,
     // where no attempt falls, take the chunk's whole step at once (for the cost: their events a step's, from its start).
-    const whole = cities.map((_, i) => (i === worked ? dt / 2 : dt));
-    if (dt > 0) applyEvents(cities, whole, { index: worked, ceiling: start.ceiling });
+    const whole = cities.map((_, i) => (isWorked(i) ? dt / 2 : dt));
+    const held = mixed
+      ? { index: worked, ceiling: start.ceiling, also: raidWorked }
+      : { index: worked, ceiling: start.ceiling };
+    if (dt > 0) applyEvents(cities, whole, held);
+    // The cities a played Raid's attempts fell into this chunk (#428's ruling 5): Diplomacy's hold there too, below.
+    // Cleared, not made anew, each chunk (the rule's paths, not played, never fill it).
+    fellInto.length = 0;
     for (const [index, part] of parts.entries()) {
       const attempts = part.attempts / chunks;
       if (!(attempts > 0)) continue;
-      const city = cities[worked] as BladeburnerDriftCity;
-      // Each chance at the chaos held (Diplomacy keeps it at the ceiling between the readings; its time at the end).
-      const before = driftedChance(part, reference, city, start.ceiling);
-      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
+      const at = workedBy(part);
+      const city = cities[at] as BladeburnerDriftCity;
       const raid = part.action.name === "Raid";
-      const thereBefore = raid ? chanceThere(part, reference, city, start.ceiling) : 0;
-      applyAttempts(cities, worked, drift, attempts, { ceiling: start.ceiling, takesCommunities: raid });
-      const now = cities[worked] as BladeburnerDriftCity;
       // The chunk's attempts each drawn at the chance before it: Σ over j < a of p(j), exact where p is linear in j
       // (the trapezoid and half its fall); one attempt or less, the chance before it.
       const linear = (from: number, to: number) =>
         attempts >= 1 ? (attempts * (from + to)) / 2 + (from - to) / 2 : attempts * from;
+      if (played && raid) {
+        successes[index] =
+          (successes[index] as number) + raidPlayed(cities, at, part, reference, attempts, linear, start, fellInto);
+        continue;
+      }
+      // Each chance at the chaos held (Diplomacy keeps it at the ceiling between the readings; its time at the end).
+      const before = driftedChance(part, reference, city, start.ceiling);
+      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
+      const thereBefore = raid ? chanceThere(part, reference, city, start.ceiling) : 0;
+      applyAttempts(cities, at, drift, attempts, { ceiling: start.ceiling, takesCommunities: raid });
+      const now = cities[at] as BladeburnerDriftCity;
       // Raid's successes take communities, each where there's some (#418's review): its successes the communities taken,
       // each attempt's success a Poisson's draw at its chance there, none at 0.
       const drawn = raid
@@ -664,30 +724,32 @@ export function bladeburnerDriftPath(
       successes[index] = (successes[index] as number) + drawn;
     }
     // The time's own over its second half, the city worked's: the random events' mean and the decay.
-    const half = cities.map((_, i) => (i === worked ? dt / 2 : 0));
-    if (dt > 0) applyEvents(cities, half, { index: worked, ceiling: start.ceiling });
+    const half = cities.map((_, i) => (isWorked(i) ? dt / 2 : 0));
+    if (dt > 0) applyEvents(cities, half, held);
+    // Diplomacy's hold on every city a played Raid fell into (#428's rulings 5 and 6): before B4's move, so the move
+    // sees them held, as it credits the city worked at the ceiling (`bladeburnerMostFactorCity`). B4 runs Diplomacy
+    // where it works (`bladeburner-cities.ts:300-309`; the replays hold it so, `bladeburner-replays.ts:394`), so the
+    // chaos a share's chance was priced at is the chaos the path carries. Holding a held city again costs nothing.
+    for (let k = 0; k < fellInto.length; k++) hold(fellInto[k] as number);
     // B4's order: the city first (the most chance factor, its chaos as it is), then Diplomacy there, to its ceiling.
-    if (moves) worked = bladeburnerMostFactorCity(cities, worked, raidAlone, start.ceiling);
-    const here = cities[worked] as BladeburnerDriftCity;
-    if (here.chaos > 0 && keep > 0 && keep < 1) {
-      const mix = mixOf(here);
-      let spent = 0;
-      const cohorts = mix.cohorts.map((cohort) => {
-        if (!(cohort.chaos > start.ceiling)) return cohort;
-        spent += (cohort.mass * DIPLOMACY_SECONDS * Math.log(start.ceiling / cohort.chaos)) / Math.log(keep);
-        return { mass: cohort.mass, chaos: start.ceiling };
-      });
-      if (spent > 0) {
-        diplomacySeconds += spent;
-        setMix(here, { zero: mix.zero, cohorts });
-      }
+    if (moves) {
+      worked = bladeburnerMostFactorCity(cities, worked, raidAlone, start.ceiling);
+      if (mixed) raidWorked = bladeburnerMostFactorCity(cities, raidWorked, true, start.ceiling);
     }
+    // Diplomacy's hold, each chunk, on the city worked and Raid's own in a mix. Its time (`diplomacySeconds`) is only
+    // reported on the path: the grown estimate prices Diplomacy's time in the mix's own rate (each action's
+    // `diplomacySeconds` an attempt, from the rule's own curve, `bladeburner-actions.ts:1366-1393`), and no figure of it
+    // reads the path's (#428's ruling 6).
+    hold(worked);
+    if (mixed && raidWorked !== worked) hold(raidWorked);
     curve.attempts.push((((parts[0]?.attempts ?? 0) / chunks) * (chunk + 1)) as number);
     curve.successes.push(successes[0] ?? 0);
     curve.diplomacy.push(diplomacySeconds);
   }
+  // Raid's city on to the next step (`played`): the mix's own, Raid alone's the city worked, else as it came.
+  const raidCity = !played ? undefined : mixed ? raidWorked : raidAlone ? worked : start.raidWorked;
   return {
-    state: { cities, worked, ceiling: start.ceiling },
+    state: { cities, worked, ceiling: start.ceiling, ...(raidCity === undefined ? {} : { raidWorked: raidCity }) },
     chances: parts.map((part, index) =>
       part.attempts > 0
         ? (successes[index] as number) / part.attempts
@@ -775,23 +837,25 @@ function applyAttempts(
  * ceiling, Diplomacy's to take it there (B4 would move on Raid's jump of chaos and come back, at a reading's
  * resolution; the chaos is Diplomacy's to take off either way, the decay's 0.0001 a second its only other way down),
  * so the path doesn't hang on its chunks; the current one on a tie. With `raid`, of those with communities (B4's "the
- * most with Raid there"), the current one where none has.
+ * most with Raid there"), the current one where none has. `excluded` (#428's ruling 4: B4's order past the cities
+ * tried): those never chosen, the current one among them never kept; the current one returned where none is left.
  */
 export function bladeburnerMostFactorCity(
   cities: readonly BladeburnerDriftCity[],
   current: number,
   raid: boolean,
   ceiling: number,
+  excluded?: ReadonlySet<number>,
 ): number {
   const worked = cities[current] as BladeburnerDriftCity;
   const kept =
-    raid && !(communitiesFactor(worked) > 0)
+    excluded?.has(current) || (raid && !(communitiesFactor(worked) > 0))
       ? -1
       : cityChanceFactor(worked, ceiling) * (raid ? communitiesFactor(worked) : 1);
   let best = current;
   let most = kept;
   for (const [i, city] of cities.entries()) {
-    if (i === current || (raid && !(communitiesFactor(city) > 0))) continue;
+    if (i === current || excluded?.has(i) || (raid && !(communitiesFactor(city) > 0))) continue;
     const factor = cityChanceFactor(city) * (raid ? communitiesFactor(city) : 1);
     if (factor > most) {
       best = i;
@@ -801,6 +865,54 @@ export function bladeburnerMostFactorCity(
   return best;
 }
 
+/**
+ * A played path's Raid attempts in a chunk (#428's rulings 3 and 4), as B4 and the game send them: P(some) of them in
+ * `first` (Raid's city, B4's with Raid there), where it has a community; the rest, where it has none, to the next city
+ * in B4's order (`bladeburnerMostFactorCity` with Raid, the cities tried excluded) where that one has some, and so on
+ * down the order (each city's P(some) by `communitiesFactor`, the six's apart as the path carries them). Each share's
+ * effects in its own city at its own chance there (`chanceThere`, a community there given), its successes the
+ * communities taken there (`takeCommunities`: none taken at 0, so the share's own P(some)). What's left past the last
+ * city with some is skipped: the game's Raid unavailable with none anywhere (`data/Operations.ts:147-150`; the replays
+ * skip it, `bladeburner-replays.ts:389-393`). With `first` sure of some, all there: main's figures to the bit (its
+ * chance there the drifted one, ×1). Each chance at Diplomacy's hold, as every chance on the path, and each city a share
+ * fell into held there at the chunk's end, before B4's move (`fellInto`, #428's rulings 5 and 6: Diplomacy's time
+ * counted on the path, as the city worked's, and only reported there);
+ * the cities Raid falls past aren't the events' worked ones.
+ */
+function raidPlayed(
+  cities: BladeburnerDriftCity[],
+  first: number,
+  part: BladeburnerDriftPart,
+  reference: Pick<BladeburnerDriftCity, "population" | "chaos" | "chaosMix">,
+  attempts: number,
+  linear: (from: number, to: number) => number,
+  { ceiling }: { ceiling: number },
+  /** The cities a share fell into, added to (Diplomacy's hold there before B4's move, #428's rulings 5 and 6). */
+  fellInto: number[],
+): number {
+  let left = 1;
+  let at = first;
+  let drawn = 0;
+  const tried = new Set<number>();
+  for (;;) {
+    tried.add(at);
+    const city = cities[at] as BladeburnerDriftCity;
+    const some = communitiesFactor(city);
+    if (some > 0) {
+      const before = chanceThere(part, reference, city, ceiling);
+      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
+      applyAttempts(cities, at, drift, attempts * left * some, { ceiling, takesCommunities: true });
+      if (!fellInto.includes(at)) fellInto.push(at);
+      const now = cities[at] as BladeburnerDriftCity;
+      drawn += takeCommunities(now, left * linear(before, chanceThere(part, reference, now, ceiling)));
+      left *= 1 - some;
+    }
+    if (!(left > 0)) return drawn;
+    const next = bladeburnerMostFactorCity(cities, at, true, ceiling, tried);
+    if (tried.has(next)) return drawn;
+    at = next;
+  }
+}
 /**
  * The drift's start from the cities read (#418): their populations (since #420 each city's measured true population,
  * core's `bladeburnerMeasuredCities`, as B4's are: the walk's and the grown estimate's B4 then picks by each city's own

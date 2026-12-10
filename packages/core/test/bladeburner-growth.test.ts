@@ -41,7 +41,7 @@ import {
   BLADEBURNER_GROWTH_LEAST_STEP,
   type BladeburnerGrowthState,
   blackOpsRouteGrownEstimate,
-  blackOpsRouteTimelineOf,
+  blackOpsRouteOnSeries,
   bladeburnerGrownInput,
   bladeburnerGrowthStart,
   bladeburnerPricedInput,
@@ -49,6 +49,7 @@ import {
   successesOfMaxLevel,
 } from "../src/bladeburner-growth.ts";
 import {
+  blackOpsInstallChoice,
   blackOpsInstallTiming,
   bladeburnerAugmentationValues,
   bladeburnerInstallGain,
@@ -58,10 +59,9 @@ import {
 } from "../src/bladeburner-installs.ts";
 import {
   BLADEBURNER_REPLAY_LEAST_RATIO,
+  BLADEBURNER_REPLAY_MOST_FALLBACK,
   BLADEBURNER_REPLAY_MOST_RATIO,
   BLADEBURNER_ROUTE_REPLAYS,
-  bladeburnerReplayDeclined,
-  bladeburnerReplayRoute,
   bladeburnerReplaySeedOf,
 } from "../src/bladeburner-replays.ts";
 import { blackOpsRouteEstimate } from "../src/bladeburner-route.ts";
@@ -1058,9 +1058,12 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
 
   test("the same figures after other solves (#420's ruling 3): no state carried between them", () => {
     // The CI case as the test above solved it, then BN7 at combat 300 (its own drift paths and solves, kept in core's
-    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 155.5 h as is and 113.6 h
-    // installing by the mean path (#423 below), on d4fc1e5 too; the 152.4 h and 115.6 h #418 stated were measured before its round 4 (moved Raid an
-    // attempt at a time in the rule and in the grown estimate), not another order's.
+    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 105.2 h as is and 73.5 h
+    // installing, both by the mean path (#428's ruling 6; 105.8 h and 73.7 h at its ruling 5, 121.2 h and 74.8 h by the
+    // replays at its ruling 4, 106.4 h and
+    // 69.4 h at its ruling 3, 116.1 h and 78.3 h by the mean path
+    // at its ruling 2, 155.5 h and 113.6 h before it, #423 below, on d4fc1e5 too); the 152.4 h and 115.6 h #418 stated were measured before its
+    // round 4 (moved Raid an attempt at a time in the rule and in the grown estimate), not another order's.
     const caseOf = (bitNode: number, combat: number) => {
       const { combat: figures, input: read, at } = startAt(combat);
       const input = {
@@ -1081,12 +1084,9 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
     const first = solved.get("6 100") ?? caseOf(6, 100);
     caseOf(7, 300);
     expect(caseOf(6, 100)).toEqual(first);
-    // Since #423 (its rulings 7, 10 and 11): both sides' replays pass the gate (on all 10 seed series, below), so their
-    // figures, first-order: 118.5 h as is and 76.8 h installing (the mean path's 155.5 h and 113.6 h), on the default seed
-    // series (the first of the 10, ruling 11), a solve's own; each within 3 of its replays' standard errors (1.25 h and
-    // 0.63 h), not to the digit (the machines' `**`).
-    expect(Math.abs(first.keep / HOUR - 118.5)).toBeLessThanOrEqual(3 * 1.25);
-    expect(Math.abs((first.install as number) / HOUR - 76.8)).toBeLessThanOrEqual(3 * 0.63);
+    // Keeping's replays decline on this, the first series (#428's ruling 6): B7 installs by the mean paths here, and on
+    // every series (the gate's test, below).
+    expect(first.choice).toBe("install");
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 28.1 s on CI run 43768474882, so 106 s.
   }, 106_000);
 });
@@ -1133,6 +1133,12 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     );
     return { keep, after, timing, step };
   };
+  /** The standard error of the paired difference a − b over one seed series' replays (B7's, #423). */
+  const pairedError = (a: readonly number[], b: readonly number[]) => {
+    const diffs = a.map((x, i) => x - (b[i] as number));
+    const mean = diffs.reduce((sum, x) => sum + x, 0) / diffs.length;
+    return Math.sqrt(diffs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / (diffs.length - 1) / diffs.length);
+  };
   const line = (label: string, route: ReturnType<typeof blackOpsRouteGrownEstimate>) => {
     const r = route.replays;
     return (
@@ -1142,47 +1148,62 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     );
   };
 
-  test("BN6, combat 100: both sides pass, so the replays; B7's margin the step's error and 3 of the paired replays'", () => {
+  test("BN6, combat 100: the shop's route passes on its replays here; keep's decline; B7 installs", () => {
     const { keep, after, timing, step } = solve(6);
-    for (const route of [keep, after]) {
-      const r = route.replays as NonNullable<typeof route.replays>;
-      expect(r.used).toBe(true);
-      expect(r.replaysWithFallback).toBeLessThanOrEqual(0.01 * r.count);
-      // Every replay counted, the fallback's steps at the mean path's rate (none dropped).
-      expect(r.times).toHaveLength(BLADEBURNER_ROUTE_REPLAYS);
-      expect(r.times.every((x) => Number.isFinite(x))).toBe(true);
-      expect(route.seconds).toBe(r.seconds);
-      // The path's last point the figure: the replays' re-priced path.
-      expect(route.path.at(-1)?.seconds).toBeCloseTo(route.seconds, 3);
+    // The shop's route (the best case) passes on this, the first seed series, with none of its replays at the fallback
+    // on both machines (#428's ruling 5: two from the bound, past the count's resolution), so: its replays' figure,
+    // first-order.
+    const r = after.replays as NonNullable<typeof after.replays>;
+    expect(r.used).toBe(true);
+    expect(r.replaysWithFallback).toBeLessThanOrEqual(0.01 * r.count);
+    // Every replay counted, the fallback's steps at the mean path's rate (none dropped).
+    expect(r.times).toHaveLength(BLADEBURNER_ROUTE_REPLAYS);
+    expect(r.times.every((x) => Number.isFinite(x))).toBe(true);
+    expect(after.seconds).toBe(r.seconds);
+    // The path's last point the figure: the replays' re-priced path.
+    expect(after.path.at(-1)?.seconds).toBeCloseTo(after.seconds, 3);
+    // Keeping's replays decline on 9 of the 10 series, some within one fallback of the bound (the gate's test, below),
+    // so B7's method on this one is printed, not asserted (#428's rulings 4 and 5); its install verdict is asserted on
+    // all 10 series (the gate's test). Each method's own figures hold here.
+    const best = timing.rebuildSeconds + after.seconds;
+    if (timing.method === "replays") {
+      expect(timing.keepSeconds).toBe(keep.seconds);
+      expect(timing.afterSeconds).toBe(after.seconds);
+      // The paired error (one seed series both sides): the shared draws cancel.
+      const paired = pairedError(keep.replays?.times ?? [], after.replays?.times ?? []);
+      expect(timing.replaysErrorSeconds).toBeCloseTo(paired, 6);
+      expect(timing.marginSeconds as number).toBeCloseTo(step + 3 * paired, 6);
+    } else {
+      // One method both sides: the mean path's (a replay figure against keep's mean path would lean to installing).
+      expect(timing.method).toBe("mean path");
+      expect(timing.keepSeconds).toBe(keep.meanPathSeconds);
+      expect(timing.afterSeconds).toBe(after.meanPathSeconds);
     }
-    expect(timing.method).toBe("replays");
-    expect(timing.keepSeconds).toBe(keep.seconds);
-    expect(timing.afterSeconds).toBe(after.seconds);
-    // The paired error (one seed series both sides): the shared draws cancel.
-    const diffs = (keep.replays?.times ?? []).map((x, i) => x - ((after.replays?.times ?? [])[i] as number));
-    const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    const paired = Math.sqrt(diffs.reduce((a, b) => a + (b - mean) ** 2, 0) / (diffs.length - 1) / diffs.length);
-    expect(timing.replaysErrorSeconds).toBeCloseTo(paired, 6);
-    expect(timing.marginSeconds as number).toBeCloseTo(step + 3 * paired, 6);
-    const unpaired = Math.sqrt((keep.secondsError ?? 0) ** 2 + (after.secondsError ?? 0) ** 2);
     console.log(
-      `BN6 combat 100: ${line("keep", keep)}; ${line("after the shop", after)}; B7 by the replays: install now ` +
-        `${((timing.installNowSeconds as number) / HOUR).toFixed(1)} h against keep ${(timing.keepSeconds / HOUR).toFixed(1)} h, ` +
-        `the margin ${(step / 60).toFixed(1)} min of step + 3 × ${(paired / 60).toFixed(1)} min paired (unpaired it would be ` +
-        `${(unpaired / 60).toFixed(1)} min): ${timing.choice}`,
+      `BN6 combat 100, the mean paths: keep ${((keep.meanPathSeconds as number) / HOUR).toFixed(3)} h, install now ` +
+        `${((timing.rebuildSeconds + (after.meanPathSeconds as number)) / HOUR).toFixed(3)} h`,
     );
+    console.log(
+      `BN6 combat 100: ${line("keep", keep)}; ${line("after the shop", after)}; B7 by the ${timing.method}: install now ` +
+        `${((timing.installNowSeconds as number) / HOUR).toFixed(2)} h against keep ${(timing.keepSeconds / HOUR).toFixed(2)} h, ` +
+        `the margin ${(((timing.marginSeconds ?? 0) as number) / 60).toFixed(1)} min (the step's ${(step / 60).toFixed(1)} min): ` +
+        `${timing.choice}; the best case on its replays ${(best / HOUR).toFixed(2)} ± ${((after.secondsError ?? 0) / HOUR).toFixed(2)} h ` +
+        `(the install's rebuild ${(timing.rebuildSeconds / HOUR).toFixed(2)} h)`,
+    );
+    // Installing (on every series: the gate's test, below).
     expect(timing.choice).toBe("install");
-    // Re-stated (#423's rulings 7, 10 and 11): 76.8 h at best, first-order, still past the bar (×1.42); within 3 of its
-    // error.
-    expect(Math.abs((timing.installNowSeconds as number) - 76.8 * HOUR)).toBeLessThanOrEqual(
-      3 * (after.secondsError ?? 0),
-    );
-    expect(timing.installNowSeconds as number).toBeGreaterThan(BAR_SECONDS);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 128 s.
-  }, 128_000);
+    // Re-stated (#428's ruling 6): 68.81 h (± 0.89 h) at best, first-order on its replays with the install's rebuild,
+    // still past the bar; within 3 of its error.
+    expect(Math.abs(best - 68.81 * HOUR)).toBeLessThanOrEqual(3 * (after.secondsError ?? 0));
+    expect(best).toBeGreaterThan(BAR_SECONDS);
+    // Keeping's mean path (#428's ruling 6: its figure, keeping's replays declined on this series).
+    expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(105.2, 1);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 22.8 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 34.9 s at its ruling 4 on run 48608719217), so 86 s.
+  }, 86_000);
 
   test("BN7, combat 100: keep declines (the fallback), so both sides the mean path's; the shop's route by its mean path", () => {
-    const { keep, after, timing } = solve(7);
+    const { keep, after, timing, step } = solve(7);
     // Its figures said before the assertions (a failure shows them).
     console.log(`BN7 combat 100, before the checks: ${line("keep", keep)}; ${line("after the shop", after)}`);
     const kept = keep.replays as NonNullable<typeof keep.replays>;
@@ -1204,59 +1225,222 @@ describe("the playability under the route's replays (#423): the gate's figures, 
         `install now ${((timing.installNowSeconds as number) / HOUR).toFixed(1)} h against keep ` +
         `${(timing.keepSeconds / HOUR).toFixed(1)} h: ${timing.choice}`,
     );
-    // Re-stated (#423's rulings 10 and 12a): the shop's route's replays decline on Linux CI on all 10 series and pass 9
-    // of 10 on Windows (below), unstable across seed series and machines, so its figure is the mean path's, 182.6 h at
-    // best, past the bar.
-    expect((timing.rebuildSeconds + (after.meanPathSeconds as number)) / HOUR).toBeCloseTo(182.6, 1);
+    // Re-stated (#428's ruling 6): the shop's route's replays decline on all 10 series on both machines (the gate's
+    // test, below), so its figure is the mean path's, 126.4 h at best on both (455,036.2217 s on Windows, 455,036.2184 s
+    // on Linux CI), past the bar. The mean path is deterministic on each machine, so its bar is 3 × the largest Windows −
+    // Linux difference across the gate's mean-path route totals (#428's ruling 4: BN6's and BN7's keep and install now,
+    // the gate's test's print; never #406's step error, B7's margin): Windows here, Linux CI's log of run 48637577433
+    // (25b6e8f). The largest is BN7's install now, 0.00329 s (the other three within 3e-10 s), so the bar is 0.00987 s.
+    // Were every total equal to the bit, the last measured spread of `**` between the machines: BN7's best, 152.6 h on
+    // Windows against 152.9 h on Linux CI at f15647b, 0.3 h.
+    const bestBN7 = timing.rebuildSeconds + (after.meanPathSeconds as number);
+    console.log(
+      `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h (${bestBN7} s); the step's error ${(step / HOUR).toFixed(2)} h`,
+    );
+    const windows = {
+      "6 keep": 378797.23704570846,
+      "6 best": 264461.516406276,
+      "7 keep": 809836.0290613144,
+      "7 best": 455036.2217210551,
+    };
+    const linux = {
+      "6 keep": 378797.23704570846,
+      "6 best": 264461.5164062762,
+      "7 keep": 809836.0290613144,
+      "7 best": 455036.2184303898,
+    };
+    const spread = Math.max(
+      ...(Object.keys(windows) as (keyof typeof windows)[]).map((key) => Math.abs(windows[key] - linux[key])),
+    );
+    const bar = spread > 0 ? 3 * spread : 0.3 * HOUR;
+    expect(Math.abs(bestBN7 - windows["7 best"])).toBeLessThanOrEqual(bar);
     expect(timing.rebuildSeconds + (after.meanPathSeconds as number)).toBeGreaterThan(BAR_SECONDS);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 127 s.
-  }, 127_000);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 32.8 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 40.3 s at its ruling 4 on run 48608719217), so 123 s.
+  }, 123_000);
 
-  test("the gate on 10 seed series (#423's rulings 8, 10 and 11): BN6's best and keep pass on all, BN7's keep on none", () => {
+  test("a route on another seed series (#428's ruling 5): the estimate's own figures there, its ratio overrides kept", () => {
+    // BN6's shop route at a ratio range of ×1/1.05 to ×1.05 (so some steps fall back) on the default series, then on the
+    // gate's second: `blackOpsRouteOnSeries` gives what the estimate itself gives with that seed and the same range.
+    const bitNode = 6;
+    const costMultiplier = bladeburnerSkillCostMultiplierOf(bitNode) as number;
+    const { combat: figures, input: read, at, who } = startAt(100);
+    const input = {
+      ...read,
+      rankMultiplier: bladeburnerRankMultiplierOf(bitNode) as number,
+      drift: { cities: SIX, city: "Sector-12" },
+      forecast: bladeburnerPersonAfterInstall(
+        who,
+        bladeburnerInstallGain(0, augmentationsSoldBy("Bladeburners", bitNode, null)),
+      ),
+    };
+    const gain = bladeburnerInstallGain(0, augmentationsSoldBy("Bladeburners", bitNode, null));
+    const narrow = { replayLeastRatio: 1 / 1.05, replayMostRatio: 1.05 };
+    const second = bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + BLACK_OPS_GROWN_REFRESH_MS_HERE);
+    const route = blackOpsRouteGrownEstimate(input, at, {
+      combat: combatAfter(figures, gain),
+      costMultiplier,
+      ...narrow,
+    });
+    const there = blackOpsRouteGrownEstimate(input, at, {
+      combat: combatAfter(figures, gain),
+      costMultiplier,
+      ...narrow,
+      replaySeed: second,
+    });
+    expect(route.replays?.fallbackSteps).toBeGreaterThan(0);
+    const onSeries = blackOpsRouteOnSeries(route, second);
+    expect(onSeries).toEqual({
+      seconds: there.seconds,
+      meanPathSeconds: there.meanPathSeconds,
+      secondsError: there.secondsError,
+      replays: there.replays,
+    });
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 6.1 s on CI run 48626659600, so 23 s.
+  }, 23_000);
+  test("the gate on 10 seed series (#423's rulings 8, 10 and 11; #428's rulings 2, 5 and 6): B7 installs on all; BN7's two decline on all", () => {
     // Each route's mean path once, its timeline replayed on the seed series of a refresh at the suites' epoch and the 9
-    // after it. Asserted only where the verdict holds on all 10 (here and on CI): BN6's two pass, BN7's keep declines.
-    // BN7's best declines on Linux CI on all 10 series and passes 9 of 10 on Windows (#423's ruling 12a: one step's
-    // ratio on the most bound, 5e-8 past it on Linux by ruling 9's `**` drift), so it is said, not asserted: "unstable
-    // across seed series and machines".
+    // after it. A count (n/10) is asserted only where it holds on all 10 on both machines and no series on either sits
+    // within one fallback of the bound (#428's ruling 5: one fallback the count's own resolution; its ruling 6: that
+    // asserted too): BN7's keep and best, 0/10 each. The others are printed with the series near the bound: BN6's best
+    // passes on all 10 on both machines (series 2, 4, 8 and 9 at 1, series 5 at 2 on Windows and 1 on Linux CI), BN6's
+    // keep passes on 1 of 10, the tenth, on both (series 8 and 9 at 3, series 10 at 1; the climb ratios were measured
+    // against #427's mean path).
+    //
+    // B7's install verdict on each of the 10 series from these routes (#428's ruling 4): asserted the same on all 10 (a
+    // verdict differing across series is a stop condition); its method and the fallbacks printed, not asserted.
     const rows: string[] = [];
     const passes = new Map<string, number>();
+    const choices = new Map<number, string[]>();
+    const totals: string[] = [];
+    // The rows whose count is asserted, each with its series near the bound (asserted none, below).
+    const ASSERTED = new Set(["7 keep", "7 best"]);
+    const nears = new Map<string, string[]>();
     for (const bitNode of [6, 7]) {
-      const { keep, after } = solveRoutes(bitNode);
-      for (const [label, route] of [
-        ["keep", keep],
-        ["best", after],
-      ] as const) {
-        const timeline = blackOpsRouteTimelineOf(route);
-        if (timeline === null) throw new Error("no timeline");
-        const verdicts: string[] = [];
-        let used = 0;
-        for (let k = 0; k < 10; k++) {
-          const seed = bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + k * BLACK_OPS_GROWN_REFRESH_MS_HERE);
-          const r = bladeburnerReplayRoute(timeline, { seed });
-          const declined = bladeburnerReplayDeclined(r);
-          if (declined === null) used++;
-          verdicts.push(
-            declined === null
+      const { keep, after, rebuildSeconds, fineDifference } = solveGate(bitNode);
+      // The mean paths' route totals, every digit (#428's ruling 4: the BN7 bar's spread, Windows against Linux CI).
+      totals.push(
+        `BN${bitNode} keep ${keep.meanPathSeconds} s, the shop's route ${after.meanPathSeconds} s, install now ${rebuildSeconds + (after.meanPathSeconds as number)} s`,
+      );
+      const onSeries = [keep, after].map((route) =>
+        Array.from({ length: 10 }, (_, k) =>
+          blackOpsRouteOnSeries(
+            route,
+            bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + k * BLACK_OPS_GROWN_REFRESH_MS_HERE),
+          ),
+        ),
+      );
+      // The first series the estimate's own (its default seed): the same figures.
+      for (const [i, route] of [keep, after].entries()) {
+        const first = onSeries[i]?.[0];
+        expect(first?.seconds).toBe(route.seconds);
+        expect(first?.replays).toEqual(route.replays);
+      }
+      for (const [i, label] of ["keep", "best"].entries()) {
+        const series = onSeries[i] ?? [];
+        const used = series.filter((figures) => figures.replays?.used).length;
+        const verdicts = series.map(({ replays: r }) =>
+          r == null
+            ? "none"
+            : r.used
               ? `${(r.seconds / HOUR).toFixed(1)}±${(r.error / HOUR).toFixed(1)} (${r.replaysWithFallback} at the fallback)`
               : `declined (${r.replaysWithFallback} at the fallback, ${((100 * r.error) / r.seconds).toFixed(1)}%)`,
-          );
-        }
+        );
+        // The series within one fallback of the bound (2 of 200): one replay more or fewer flips its verdict.
+        const near = series.flatMap(({ replays: r }, k) =>
+          r != null && Math.abs(r.replaysWithFallback - BLADEBURNER_REPLAY_MOST_FALLBACK * r.count) <= 1
+            ? [`series ${k + 1} at ${r.replaysWithFallback}`]
+            : [],
+        );
         passes.set(`${bitNode} ${label}`, used);
-        rows.push(`BN${bitNode} ${label}: ${used}/10 [${verdicts.join(" ")}]`);
+        rows.push(
+          `BN${bitNode} ${label}: ${used}/10 [${verdicts.join(" ")}]` +
+            (near.length > 0 ? `; within one fallback of the bound: ${near.join(", ")} (printed, not asserted)` : ""),
+        );
+        // An asserted row's condition (#428's rulings 5 and 6): no series within one fallback of the bound.
+        if (ASSERTED.has(`${bitNode} ${label}`)) nears.set(`${bitNode} ${label}`, near);
       }
+      const verdicts = Array.from({ length: 10 }, (_, k) =>
+        blackOpsInstallChoice({
+          kept: onSeries[0]?.[k] as NonNullable<(typeof onSeries)[0][0]>,
+          after: onSeries[1]?.[k] as NonNullable<(typeof onSeries)[0][0]>,
+          finish: 0,
+          rebuildSeconds,
+          installable: true,
+          fineDifference,
+        }),
+      );
+      choices.set(
+        bitNode,
+        verdicts.map((v) => v.choice),
+      );
+      rows.push(
+        `BN${bitNode} B7: [${verdicts
+          .map(
+            (v) =>
+              `${v.choice} by the ${v.method} (${((v.installNowSeconds as number) / HOUR).toFixed(2)} against ` +
+              `${(v.keepSeconds / HOUR).toFixed(2)} h, the margin ${(((v.marginSeconds ?? 0) as number) / 60).toFixed(1)} min)`,
+          )
+          .join("; ")}]`,
+      );
     }
     console.log(
       `the gate on 10 seed series (a climb step's ratio within ×${BLADEBURNER_REPLAY_LEAST_RATIO} to ×${BLADEBURNER_REPLAY_MOST_RATIO}):\n${rows.join("\n")}`,
     );
-    expect(passes.get("6 keep")).toBe(10);
-    expect(passes.get("6 best")).toBe(10);
+    console.log(`the gate's mean-path route totals: ${totals.join("; ")}`);
+    // B7 installs on every series, both BitNodes, on both machines.
+    expect(choices.get(6)).toEqual(Array(10).fill("install"));
+    expect(choices.get(7)).toEqual(Array(10).fill("install"));
+    // BN7's two decline on every series on both machines, far from the bound 2: keep's at 72 to 95 of 200 at the
+    // fallback, the shop's at 4 to 11, the same on Windows and Linux CI (run 48637577433).
     expect(passes.get("7 keep")).toBe(0);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 89.0 s on CI run 43768474882, so 334 s.
-  }, 334_000);
+    expect(passes.get("7 best")).toBe(0);
+    // And each asserted row's own condition, on this machine (#428's ruling 6): none of its series near the bound.
+    for (const row of ASSERTED) expect(nears.get(row), `BN${row}`).toEqual([]);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 71.1 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 128.3 s at its ruling 4 on run 48608719217), so 267 s.
+  }, 267_000);
 });
 
 /** `BLACK_OPS_GROWN_REFRESH_MS` (the brain's 10-minute refresh, ./bladeburner-route.ts): the seed series' spacing. */
 const BLACK_OPS_GROWN_REFRESH_MS_HERE = 10 * 60_000;
+
+/**
+ * The gate's routes (`solveRoutes`) with B7's other inputs: the install's rebuild (B7's own, from the levels now) and
+ * keep − install now at an eighth of the step (#406), solved once where asked.
+ */
+function solveGate(bitNode: number) {
+  const { keep, after } = solveRoutes(bitNode);
+  const costMultiplier = bladeburnerSkillCostMultiplierOf(bitNode) as number;
+  const { combat: figures, input: read, at, who } = startAt(100);
+  const SIX = ["Aevum", "Chongqing", "Sector-12", "New Tokyo", "Ishima", "Volhaven"].map((name) => ({ name, ...CITY }));
+  const input = {
+    ...read,
+    rankMultiplier: bladeburnerRankMultiplierOf(bitNode) as number,
+    drift: { cities: SIX, city: "Sector-12" },
+  };
+  const gain = bladeburnerInstallGain(0, augmentationsSoldBy("Bladeburners", bitNode, null));
+  const rebuildSeconds = bladeburnerRebuildSeconds(figures, { targets: figures.skills, gain, fromZero: true }).seconds;
+  const fine = {
+    combat: figures,
+    costMultiplier,
+    fraction: BLADEBURNER_GROWTH_FRACTION / 8,
+    leastStep: BLADEBURNER_GROWTH_LEAST_STEP / 8,
+    replays: 0,
+  };
+  let difference: number | undefined;
+  const fineDifference = () => {
+    difference ??=
+      blackOpsRouteGrownEstimate(input, at, fine).seconds -
+      (rebuildSeconds +
+        blackOpsRouteGrownEstimate({ ...input, forecast: bladeburnerPersonAfterInstall(who, gain) }, at, {
+          ...fine,
+          combat: combatAfter(figures, gain),
+        }).seconds);
+    return difference;
+  };
+  return { keep, after, rebuildSeconds, fineDifference };
+}
 
 /** BN`bitNode` at combat 100 with the six read: keep's grown route and the shop's after it (#423's series). */
 function solveRoutes(bitNode: number) {

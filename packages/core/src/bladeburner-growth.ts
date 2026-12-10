@@ -412,6 +412,87 @@ export interface BlackOpsGrownTime {
  */
 export const BLADEBURNER_REPLAY_DEFAULT_SEED = bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1));
 
+/** A route's replays as its figure carries them, with the gate's verdict (`declined`, null where used). */
+function replaysOf(
+  replayed: BladeburnerRouteReplays,
+  declined: string | null,
+): NonNullable<BlackOpsGrownTime["replays"]> {
+  return {
+    count: replayed.replays,
+    seed: replayed.seed,
+    times: replayed.times,
+    seconds: replayed.seconds,
+    error: replayed.error,
+    fallbackSteps: replayed.fallbackSteps,
+    replaysWithFallback: replayed.replaysWithFallback,
+    leastRatios: replayed.leastRatios,
+    meanPathRebuilds: replayed.meanPathRebuilds,
+    used: declined === null,
+    declined,
+  };
+}
+
+/** The replays' options a route was estimated with (its count, and the ratio range where overridden). */
+interface RouteReplayOptions {
+  replays: number;
+  leastRatio?: number;
+  mostRatio?: number;
+}
+
+/**
+ * A route's timeline replayed on seed series `seed` and the gate's verdict, as its figures carry them (#423): `seconds`
+ * the replays' where used, else the mean path's. One function for the estimate and `blackOpsRouteOnSeries` (#428's
+ * ruling 5), the ratio overrides with it.
+ */
+function replayedFigures(
+  timeline: BladeburnerRouteTimeline,
+  meanPathSeconds: number,
+  { replays, leastRatio, mostRatio }: RouteReplayOptions,
+  seed: number,
+): {
+  replayed: BladeburnerRouteReplays;
+  figures: Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "secondsError" | "replays">;
+} {
+  const replayed = bladeburnerReplayRoute(timeline, {
+    replays,
+    seed,
+    ...(leastRatio === undefined ? {} : { leastRatio }),
+    ...(mostRatio === undefined ? {} : { mostRatio }),
+  });
+  const declined = bladeburnerReplayDeclined(replayed);
+  return {
+    replayed,
+    figures: {
+      seconds: declined === null ? replayed.seconds : meanPathSeconds,
+      meanPathSeconds,
+      secondsError: declined === null ? replayed.error : 0,
+      replays: replaysOf(replayed, declined),
+    },
+  };
+}
+
+/**
+ * A route's figures on another seed series (#428's ruling 4: B7's verdict on each of the gate's series, from the
+ * gate's routes): its mean path's timeline replayed there with the estimate's own replay options (`replayedFigures`,
+ * the one function both use), so as `blackOpsRouteGrownEstimate` with that `replaySeed` (core's test). A route never
+ * replayed, its own figures.
+ */
+export function blackOpsRouteOnSeries(
+  route: BlackOpsGrownTime,
+  seed: number,
+): Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "secondsError" | "replays"> {
+  const stored = ROUTE_TIMELINES.get(route);
+  const meanPathSeconds = route.meanPathSeconds ?? route.seconds;
+  if (stored === undefined || route.replays == null) {
+    return {
+      seconds: route.seconds,
+      meanPathSeconds,
+      secondsError: route.secondsError ?? 0,
+      replays: route.replays ?? null,
+    };
+  }
+  return replayedFigures(stored.timeline, meanPathSeconds, stored.options, seed).figures;
+}
 /**
  * The Black Ops' route with the competence's growth (#408, see above): from `at`'s rank and next Black Op, the reading
  * `input` and its combat figures `combat`, the skill points unspent `points`, the BitNode's skill cost
@@ -529,6 +610,9 @@ export function blackOpsRouteGrownEstimate(
       charisma: (input.forecast ?? input.person).skills.charisma,
       moves: true,
       chunks: BLADEBURNER_GROWTH_DRIFT_CHUNKS,
+      // As the brain plays it (#428's ruling 3): a mix's Raid in its own city, carried across steps; Raid's attempts
+      // where it can run only.
+      played: true,
     });
     return { ...at, exp, successes, drift: { state: moved.state, reference: at.drift.reference } };
   };
@@ -714,18 +798,22 @@ export function blackOpsRouteGrownEstimate(
   // #423: the route replayed under the game's draws (./bladeburner-replays.ts) and re-priced, first-order: the figure,
   // the path's points and each Black Op's terms their means over the replays; the mean path's kept beside.
   const meanPathSeconds = seconds;
+  const replayOptions: RouteReplayOptions = {
+    replays,
+    ...(replayLeastRatio === undefined ? {} : { leastRatio: replayLeastRatio }),
+    ...(replayMostRatio === undefined ? {} : { mostRatio: replayMostRatio }),
+  };
   let replayed: BladeburnerRouteReplays | null = null;
-  let declined: string | null = null;
+  let figures: Pick<BlackOpsGrownTime, "seconds" | "meanPathSeconds" | "secondsError" | "replays"> = {
+    seconds,
+    meanPathSeconds,
+    secondsError: 0,
+    replays: null,
+  };
   if (timeline !== null && replays > 0 && Number.isFinite(seconds) && steps.length > 0) {
-    replayed = bladeburnerReplayRoute(timeline, {
-      replays,
-      seed: replaySeed,
-      ...(replayLeastRatio === undefined ? {} : { leastRatio: replayLeastRatio }),
-      ...(replayMostRatio === undefined ? {} : { mostRatio: replayMostRatio }),
-    });
-    declined = bladeburnerReplayDeclined(replayed);
+    ({ replayed, figures } = replayedFigures(timeline, meanPathSeconds, replayOptions, replaySeed));
   }
-  if (replayed !== null && declined === null) {
+  if (replayed !== null && figures.replays?.used) {
     const each = replayed.segmentSeconds;
     const cumulative: number[] = [];
     let sum = 0;
@@ -743,30 +831,15 @@ export function blackOpsRouteGrownEstimate(
       step.toRankSeconds = own.climb.reduce((total, s) => total + (each[s] as number), 0);
       if (own.attempts >= 0) step.attemptsSeconds = each[own.attempts] as number;
     }
-    seconds = replayed.seconds;
   }
+  seconds = figures.seconds;
   const end = state.drift === undefined ? null : state.drift.state.cities[state.drift.state.worked];
   const result: BlackOpsGrownTime = {
     steps,
     seconds,
     meanPathSeconds,
-    secondsError: replayed !== null && declined === null ? replayed.error : 0,
-    replays:
-      replayed === null
-        ? null
-        : {
-            count: replayed.replays,
-            seed: replayed.seed,
-            times: replayed.times,
-            seconds: replayed.seconds,
-            error: replayed.error,
-            fallbackSteps: replayed.fallbackSteps,
-            replaysWithFallback: replayed.replaysWithFallback,
-            leastRatios: replayed.leastRatios,
-            meanPathRebuilds: replayed.meanPathRebuilds,
-            used: declined === null,
-            declined,
-          },
+    secondsError: figures.secondsError,
+    replays: figures.replays,
     rate: rateNow,
     path,
     solves,
@@ -783,16 +856,22 @@ export function blackOpsRouteGrownEstimate(
           },
   };
   // The timeline its replays ran, for #423's checks (kept beside the result, out of what it serializes).
-  if (timeline !== null) ROUTE_TIMELINES.set(result, timeline);
+  if (timeline !== null) ROUTE_TIMELINES.set(result, { timeline, options: replayOptions });
   return result;
 }
 
-/** Each grown result's route timeline (#423's checks: the engine against the replays at the states they reach). */
-const ROUTE_TIMELINES = new WeakMap<BlackOpsGrownTime, BladeburnerRouteTimeline>();
+/**
+ * Each grown result's route timeline and its replay options (#423's checks: the engine against the replays at the
+ * states they reach; `blackOpsRouteOnSeries`).
+ */
+const ROUTE_TIMELINES = new WeakMap<
+  BlackOpsGrownTime,
+  { timeline: BladeburnerRouteTimeline; options: RouteReplayOptions }
+>();
 
 /** The timeline a grown result's replays ran (`blackOpsRouteGrownEstimate`'s, with the cities read), or null. */
 export function blackOpsRouteTimelineOf(result: BlackOpsGrownTime): BladeburnerRouteTimeline | null {
-  return ROUTE_TIMELINES.get(result) ?? null;
+  return ROUTE_TIMELINES.get(result)?.timeline ?? null;
 }
 
 /** The combat stats' experience multipliers of `combat`. */
