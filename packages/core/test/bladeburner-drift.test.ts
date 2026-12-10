@@ -813,6 +813,191 @@ describe("the path's own steps (#418): the time's effects, one attempt, the move
   });
 });
 
+describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, as the brain plays it", () => {
+  // New Tokyo the most factor and no community; Aevum and Volhaven tied for the most with some; no chaos, no time (no
+  // events): each effect is the attempts' own, in the city they fell in.
+  const CITIES: BladeburnerDriftCity[] = [
+    { name: "Aevum", population: 1.2e9, communities: 60, chaos: 0 },
+    { name: "Chongqing", population: 0.5e9, communities: 60, chaos: 0 },
+    { name: "Sector-12", population: 0.5e9, communities: 60, chaos: 0 },
+    { name: "New Tokyo", population: 2e9, communities: 0, chaos: 0 },
+    { name: "Ishima", population: 0.5e9, communities: 60, chaos: 0 },
+    { name: "Volhaven", population: 1.2e9, communities: 60, chaos: 0 },
+  ];
+  const startOf = (cities: BladeburnerDriftCity[]) =>
+    bladeburnerDriftStart(cities, "New Tokyo") as NonNullable<ReturnType<typeof bladeburnerDriftStart>>;
+  const mix = [
+    { action: action("Raid"), chance: 0.2, attempts: 1 },
+    { action: action("Bounty Hunter"), chance: 0.5, attempts: 1 },
+  ];
+  const played = { charisma: 50, moves: true, played: true };
+  const named = (state: { cities: BladeburnerDriftCity[] }, name: string) =>
+    state.cities.find((city) => city.name === name) as BladeburnerDriftCity;
+
+  test("the split: Raid's successes in the best city with a community from the first attempt, the others' where worked", () => {
+    const start = startOf(CITIES);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    // One attempt each, one chunk: Raid's city chosen before it (B4's with Raid there), not New Tokyo's none.
+    const path = bladeburnerDriftPath(start, reference, mix, 0, played);
+    const aevum = named(path.state, "Aevum");
+    const tokyo = named(path.state, "New Tokyo");
+    expect(path.state.worked).toBe(3);
+    // Raid's chance Aevum's (its factor over New Tokyo's), its success a community taken there, its population's fall.
+    const p = 0.2 * (1.2e9 / 2e9) ** 0.7;
+    expect(path.chances[0]).toBeCloseTo(p, 12);
+    expect(aevum.communities).toBeCloseTo(60 - p, 12);
+    expect(aevum.population).toBeCloseTo(1.2e9 * (0.99 * p + 0.9925 * (1 - p)), 0);
+    // Then B4 again after the chunk: Aevum drained under Volhaven, Raid's city Volhaven for the next.
+    expect(path.state.raidWorked).toBe(5);
+    // Bounty Hunter's in New Tokyo: its chance as read, its chaos there; New Tokyo none of Raid's.
+    expect(path.chances[1]).toBe(0.5);
+    expect(tokyo.chaos).toBeCloseTo(0.02 * 0.5, 12);
+    expect(tokyo.population).toBe(2e9);
+    expect(tokyo.communities).toBe(0);
+    expect(aevum.chaos).toBe(0);
+    // Every other city as it was.
+    for (const name of ["Chongqing", "Sector-12", "Ishima", "Volhaven"]) {
+      expect(named(path.state, name), name).toEqual(named(start, name));
+    }
+  });
+
+  test("Raid's city carried across steps: a tie kept where the last step left it, not chosen afresh from the worked one", () => {
+    const start = startOf(CITIES);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    // Volhaven carried, tied with Aevum: B4 keeps the current one on a tie (`bladeburnerMostFactorCity`).
+    const carried = bladeburnerDriftPath({ ...start, raidWorked: 5 }, reference, mix, 0, played);
+    expect(named(carried.state, "Volhaven").communities).toBeLessThan(60);
+    expect(named(carried.state, "Aevum")).toEqual(named(start, "Aevum"));
+    // Volhaven drained under Aevum after the chunk: Aevum's for the next.
+    expect(carried.state.raidWorked).toBe(0);
+    // A step's state on to the next: the next step's Raid where the last one left it (Volhaven), Aevum's no more.
+    const first = bladeburnerDriftPath(start, reference, mix, 0, played);
+    const second = bladeburnerDriftPath(first.state, reference, mix, 0, played);
+    expect(named(second.state, "Volhaven").communities).toBeLessThan(60);
+    expect(named(second.state, "Aevum")).toEqual(named(first.state, "Aevum"));
+    // A step of another action alone carries it through unchanged.
+    const other = bladeburnerDriftPath(
+      { ...start, raidWorked: 5 },
+      reference,
+      [mix[1] as (typeof mix)[number]],
+      0,
+      played,
+    );
+    expect(other.state.raidWorked).toBe(5);
+  });
+
+  test("the same city: where the city worked has the most with a community, both there", () => {
+    const cities = CITIES.map((city) => (city.name === "New Tokyo" ? { ...city, communities: 60 } : { ...city }));
+    const start = startOf(cities);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const path = bladeburnerDriftPath(start, reference, mix, 0, played);
+    expect(path.state.worked).toBe(3);
+    expect(path.state.raidWorked).toBe(3);
+    const tokyo = named(path.state, "New Tokyo");
+    expect(path.chances[0]).toBeCloseTo(0.2, 12);
+    expect(tokyo.communities).toBeCloseTo(60 - 0.2, 12);
+    // Bounty Hunter's after Raid's, in the city Raid's failure thinned: its chance by the population's factor.
+    const bounty = 0.5 * (0.99 * 0.2 + 0.9925 * 0.8) ** 0.7;
+    expect(path.chances[1]).toBeCloseTo(bounty, 12);
+    expect(tokyo.chaos).toBeCloseTo(0.02 * bounty, 12);
+    for (const name of ["Aevum", "Chongqing", "Sector-12", "Ishima", "Volhaven"]) {
+      expect(named(path.state, name), name).toEqual(named(start, name));
+    }
+  });
+
+  test("no community anywhere: Raid unavailable (`data/Operations.ts:147-150`), so none of its effects", () => {
+    const none = CITIES.map((city) => ({ ...city, communities: 0 }));
+    const start = startOf(none);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const mixed = bladeburnerDriftPath(start, reference, mix, 0, played);
+    const alone = bladeburnerDriftPath(start, reference, [mix[1] as (typeof mix)[number]], 0, played);
+    // The cities as Bounty Hunter's alone left them: no chaos ×1.03, no population lost.
+    expect(mixed.state.cities).toEqual(alone.state.cities);
+    expect(mixed.chances).toEqual([0, alone.chances[0]]);
+    // So with Raid alone, played: nothing moves at all.
+    const raid = [mix[0] as (typeof mix)[number]];
+    const raidAlone = bladeburnerDriftPath(start, reference, raid, 0, played);
+    expect(raidAlone.state.cities).toEqual(start.cities);
+    // The rule's paths (not played) keep main's figures (#428: the live rule's `driftCurve` unchanged in this PR, #424's
+    // to take up): Raid's failure's population there still.
+    const rule = bladeburnerDriftPath(start, reference, raid, 0, { charisma: 50, moves: true });
+    expect(named(rule.state, "New Tokyo").population).toBeCloseTo(2e9 * 0.9925, 0);
+  });
+
+  test("a community's chance carried as a distribution: Raid's effects by P(at least one), its attempts with none skipped", () => {
+    // Aevum the only city with any, P(some) 0.5: Raid there, its population's fall over half an attempt.
+    const cities = CITIES.map((city) =>
+      city.name === "Aevum"
+        ? { ...city, communities: 0.5, communitiesMix: { low: 0, probs: [0.5, 0.5] } }
+        : { ...city, communities: 0 },
+    );
+    const start = startOf(cities);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const path = bladeburnerDriftPath(start, reference, mix, 0, played);
+    expect(path.state.raidWorked).toBe(0);
+    const p = 0.2 * (1.2e9 / 2e9) ** 0.7;
+    const each = 0.99 * p + 0.9925 * (1 - p);
+    expect(named(path.state, "Aevum").population / (1.2e9 * each ** 0.5) - 1).toBeCloseTo(0, 12);
+    // With a community for sure elsewhere (Volhaven, less factor than Aevum's half), Raid runs whatever Aevum has (B4
+    // takes it to Volhaven where Aevum has none): every attempt's effects in Aevum, at its chance there × P(some).
+    const elsewhere = cities.map((city) =>
+      city.name === "Volhaven" ? { ...city, population: 0.3e9, communities: 60 } : { ...city },
+    );
+    const somewhere = startOf(elsewhere);
+    const both = bladeburnerDriftPath(somewhere, reference, mix, 0, played);
+    expect(both.state.raidWorked).toBe(0);
+    const half = 0.99 * (0.5 * p) + 0.9925 * (1 - 0.5 * p);
+    expect(named(both.state, "Aevum").population / (1.2e9 * half) - 1).toBeCloseTo(0, 12);
+    expect(named(both.state, "Volhaven")).toEqual(named(somewhere, "Volhaven"));
+  });
+
+  test("a single action: its path main's to the bit, played or not (the live rule's paths unchanged)", () => {
+    const start = bladeburnerDriftStart(SIX, "New Tokyo") as NonNullable<ReturnType<typeof bladeburnerDriftStart>>;
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const relative = (a: number, b: number) => Math.abs(a / b - 1);
+    for (const [name, chance, pinned] of [
+      [
+        "Raid",
+        0.3,
+        {
+          chance: 0.18113519605156225,
+          population: 354365378.83063537,
+          communities: 23.844389361115653,
+          chaos: 50,
+          diplomacy: 24003.436676567024,
+        },
+      ],
+      [
+        "Bounty Hunter",
+        0.6,
+        {
+          chance: 0.6004208137882415,
+          population: 1688509335.193207,
+          communities: 60.0714285714281,
+          chaos: 22.925695729155173,
+          diplomacy: 0,
+        },
+      ],
+    ] as const) {
+      const parts = [{ action: action(name), chance, attempts: 200 }];
+      const options = { charisma: 50, moves: false };
+      const rule = bladeburnerDriftPath(start, reference, parts, 3600, options);
+      const estimate = bladeburnerDriftPath(start, reference, parts, 3600, { ...options, played: true });
+      expect(estimate.state.cities, name).toEqual(rule.state.cities);
+      expect(estimate.chances, name).toEqual(rule.chances);
+      expect(estimate.diplomacySeconds, name).toBe(rule.diplomacySeconds);
+      const tokyo = rule.state.cities[3] as BladeburnerDriftCity;
+      // main's figures (read at f15647b, whose single-action path is main's), to a part in 10¹²: the machines' `**`
+      // differ in the last bits (#423's ruling 9).
+      expect(Math.abs(rule.diplomacySeconds - pinned.diplomacy), name).toBeLessThanOrEqual(1e-12 * pinned.diplomacy);
+      expect(relative(rule.chances[0] as number, pinned.chance), name).toBeLessThan(1e-12);
+      expect(relative(tokyo.population, pinned.population), name).toBeLessThan(1e-12);
+      expect(relative(tokyo.communities, pinned.communities), name).toBeLessThan(1e-12);
+      expect(relative(tokyo.chaos, pinned.chaos), name).toBeLessThan(1e-12);
+    }
+  });
+});
+
 describe("the rule's figures (#418): the attempts' bound, the city's drift, the hospital on each side of B7", () => {
   const combat = combatOf(100);
   const who = personOf(combat);

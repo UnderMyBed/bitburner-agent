@@ -529,6 +529,9 @@ export function blackOpsRouteGrownEstimate(
       charisma: (input.forecast ?? input.person).skills.charisma,
       moves: true,
       chunks: BLADEBURNER_GROWTH_DRIFT_CHUNKS,
+      // As the brain plays it (#428's ruling 3): a mix's Raid in its own city, carried across steps; Raid's attempts
+      // where it can run only.
+      played: true,
     });
     return { ...at, exp, successes, drift: { state: moved.state, reference: at.drift.reference } };
   };

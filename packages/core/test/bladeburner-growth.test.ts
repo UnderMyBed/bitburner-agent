@@ -1130,6 +1130,22 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     );
     return { keep, after, timing, step };
   };
+  /** B7's timing alone on the seed series `replaySeed` (the refresh's own, `bladeburnerReplaySeedOf`). */
+  const solveTiming = (bitNode: number, replaySeed: number) => {
+    const { combat: figures, input: read, at } = startAt(100);
+    return blackOpsInstallTiming({
+      input: {
+        ...read,
+        rankMultiplier: bladeburnerRankMultiplierOf(bitNode) as number,
+        drift: { cities: SIX, city: "Sector-12" },
+      },
+      at,
+      combat: figures,
+      gain: bladeburnerInstallGain(0, augmentationsSoldBy("Bladeburners", bitNode, null)),
+      installable: true,
+      growth: { costMultiplier: bladeburnerSkillCostMultiplierOf(bitNode) as number, replaySeed },
+    });
+  };
   const line = (label: string, route: ReturnType<typeof blackOpsRouteGrownEstimate>) => {
     const r = route.replays;
     return (
@@ -1152,24 +1168,23 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     expect(after.seconds).toBe(r.seconds);
     // The path's last point the figure: the replays' re-priced path.
     expect(after.path.at(-1)?.seconds).toBeCloseTo(after.seconds, 3);
-    // Keeping's passes on 5 of the 10 series, the same 5 on both machines (#428's ruling 2: unstable across seed series),
-    // so its verdict here, and B7's method with it, are said, not asserted; each method's own figures hold.
+    // Keeping's passes on 6 of the 10 series (#428's ruling 3; unstable across seed series), this default one among
+    // them on both machines: so B7 here by the replays, measured (#431's review row 2), with each side's replays.
     const best = timing.rebuildSeconds + after.seconds;
-    if (timing.method === "replays") {
-      expect(timing.keepSeconds).toBe(keep.seconds);
-      expect(timing.afterSeconds).toBe(after.seconds);
-      // The paired error (one seed series both sides): the shared draws cancel.
-      const diffs = (keep.replays?.times ?? []).map((x, i) => x - ((after.replays?.times ?? [])[i] as number));
-      const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-      const paired = Math.sqrt(diffs.reduce((a, b) => a + (b - mean) ** 2, 0) / (diffs.length - 1) / diffs.length);
-      expect(timing.replaysErrorSeconds).toBeCloseTo(paired, 6);
-      expect(timing.marginSeconds as number).toBeCloseTo(step + 3 * paired, 6);
-    } else {
-      // One method both sides: the mean path's (a replay figure against keep's mean path would lean to installing).
-      expect(timing.method).toBe("mean path");
-      expect(timing.keepSeconds).toBe(keep.meanPathSeconds);
-      expect(timing.afterSeconds).toBe(after.meanPathSeconds);
-    }
+    expect(keep.replays?.used).toBe(true);
+    expect(timing.method).toBe("replays");
+    expect(timing.keepSeconds).toBe(keep.seconds);
+    expect(timing.afterSeconds).toBe(after.seconds);
+    // The paired error (one seed series both sides): the shared draws cancel.
+    const diffs = (keep.replays?.times ?? []).map((x, i) => x - ((after.replays?.times ?? [])[i] as number));
+    const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+    const paired = Math.sqrt(diffs.reduce((a, b) => a + (b - mean) ** 2, 0) / (diffs.length - 1) / diffs.length);
+    expect(timing.replaysErrorSeconds).toBeCloseTo(paired, 6);
+    expect(timing.marginSeconds as number).toBeCloseTo(step + 3 * paired, 6);
+    console.log(
+      `BN6 combat 100, the mean paths: keep ${((keep.meanPathSeconds as number) / HOUR).toFixed(3)} h, install now ` +
+        `${((timing.rebuildSeconds + (after.meanPathSeconds as number)) / HOUR).toFixed(3)} h`,
+    );
     console.log(
       `BN6 combat 100: ${line("keep", keep)}; ${line("after the shop", after)}; B7 by the ${timing.method}: install now ` +
         `${((timing.installNowSeconds as number) / HOUR).toFixed(2)} h against keep ${(timing.keepSeconds / HOUR).toFixed(2)} h, ` +
@@ -1177,15 +1192,25 @@ describe("the playability under the route's replays (#423): the gate's figures, 
         `${timing.choice}; the best case on its replays ${(best / HOUR).toFixed(2)} ± ${((after.secondsError ?? 0) / HOUR).toFixed(2)} h ` +
         `(the install's rebuild ${(timing.rebuildSeconds / HOUR).toFixed(2)} h)`,
     );
-    // Installing either way: by the replays where keeping's pass, by the mean path where they decline (116.1 h against
-    // 78.3 h on the first series, #428).
+    // Installing, by the replays here; and by the mean paths on a series where keeping's decline (the gate's second,
+    // declined on both machines), measured there: one method both sides, the mean path's.
     expect(timing.choice).toBe("install");
-    // Re-stated (#428's ruling 2): 69.05 h (± 0.85 h) at best, first-order on its replays with the install's rebuild, still past
-    // the bar; within 3 of its error.
-    expect(Math.abs(best - 69.05 * HOUR)).toBeLessThanOrEqual(3 * (after.secondsError ?? 0));
+    const declined = solveTiming(6, bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + BLACK_OPS_GROWN_REFRESH_MS_HERE));
+    console.log(
+      `BN6 combat 100 on the gate's second series: B7 by the ${declined.method}: install now ` +
+        `${((declined.installNowSeconds as number) / HOUR).toFixed(2)} h against keep ` +
+        `${(declined.keepSeconds / HOUR).toFixed(2)} h, the margin ${(((declined.marginSeconds ?? 0) as number) / 60).toFixed(1)} ` +
+        `min: ${declined.choice}`,
+    );
+    expect(declined.method).toBe("mean path");
+    expect(declined.keepSeconds).toBe(keep.meanPathSeconds);
+    expect(declined.choice).toBe("install");
+    // Re-stated (#428's ruling 3): 69.43 h (± 0.89 h) at best, first-order on its replays with the install's rebuild,
+    // still past the bar; within 3 of its error.
+    expect(Math.abs(best - 69.43 * HOUR)).toBeLessThanOrEqual(3 * (after.secondsError ?? 0));
     expect(best).toBeGreaterThan(BAR_SECONDS);
-    // Keeping's mean path (#428's ruling 2: its figure, keeping's replays unstable across seed series).
-    expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(116.1, 1);
+    // Keeping's mean path (#428's ruling 3: its figure, keeping's replays unstable across seed series).
+    expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(115.4, 1);
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 128 s.
   }, 128_000);
 
@@ -1215,10 +1240,11 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     // Re-stated (#428's ruling 2): the shop's route's replays decline on all 10 series on both machines (below), so its
     // figure is the mean path's, 152.6 h at best, past the bar; on Linux CI 152.9 h (#423's ruling 9: the machines' `**`
     // drift along the route), within the step's error (#406's, the mean path's own, printed).
-    console.log(`BN7's best by its mean path: the step's error ${(step / HOUR).toFixed(2)} h`);
-    expect(Math.abs(timing.rebuildSeconds + (after.meanPathSeconds as number) - 152.6 * HOUR)).toBeLessThanOrEqual(
-      step,
+    const bestBN7 = timing.rebuildSeconds + (after.meanPathSeconds as number);
+    console.log(
+      `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h; the step's error ${(step / HOUR).toFixed(2)} h`,
     );
+    expect(Math.abs(bestBN7 - 150.9 * HOUR)).toBeLessThanOrEqual(step);
     expect(timing.rebuildSeconds + (after.meanPathSeconds as number)).toBeGreaterThan(BAR_SECONDS);
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 127 s.
   }, 127_000);

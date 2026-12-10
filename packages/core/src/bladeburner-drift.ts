@@ -278,6 +278,19 @@ function communitiesFactor(city: BladeburnerDriftCity): number {
 }
 
 /**
+ * P(a community somewhere): the share of a played path's Raid attempts that run (#428's ruling 3). The game's Raid is
+ * unavailable in a city with none (`data/Operations.ts:147-150`) and B4 forecasts Raid only where there's one
+ * (`bladeburner-cities.ts:239`), so it runs while any city has one: 1 − Π(1 − P(some)) over the six, each city's by
+ * `communitiesFactor` (`bladeburnerRaidHasCommunity` where its count is a mean, the path's distribution where carried,
+ * the six's apart as the path carries them). 1 or 0 with every count a mean; 0 with none anywhere.
+ */
+function raidRuns(cities: readonly BladeburnerDriftCity[]): number {
+  let none = 1;
+  for (const city of cities) none *= 1 - communitiesFactor(city);
+  return 1 - none;
+}
+
+/**
  * `successes` (a Poisson's mean: each attempt's success its own draw, a chunk's few at small chances) of Raid taking a
  * community each, none taken at 0 (its chance 0 there); the communities taken, on average. Far from 0 (8 standard
  * deviations of the draws over 1) with no distribution yet, the mean's, exact there.
@@ -514,6 +527,11 @@ export interface BladeburnerDriftState {
   worked: number;
   /** The chaos the worked city is held at by Diplomacy (50, or the chaos read over it). */
   ceiling: number;
+  /**
+   * Raid's own city in the grown estimate's mixed path (#428's ruling 3): where its last step left it, carried to the
+   * next. Absent, the city worked's; only a path `played` sets it.
+   */
+  raidWorked?: number;
 }
 
 /** A part of the work on the path: an action, its chance at the reference city `reference`, and its attempts. */
@@ -611,9 +629,19 @@ export function bladeburnerDriftPath(
     moves,
     chunks: given,
     exactRaid,
+    played = false,
   }: {
     charisma: number;
     moves: boolean;
+    /**
+     * The grown estimate's path, as the brain plays it (#428's ruling 3): a mix's Raid in its own city from before the
+     * first chunk, carried across steps (`raidWorked`); Raid's attempts, and so its effects, by P(at least one
+     * community) there (`communitiesFactor`, the path's communities fractional), none with none (the game's Raid
+     * unavailable then, `data/Operations.ts:147-150`; the replays skip it, `bladeburner-replays.ts:389-393`). Absent
+     * (the rule's `driftCurve`, so the live rule unchanged), main's path. A path of one action is the same either way
+     * while Raid's city has some for sure (core's test).
+     */
+    played?: boolean;
     /**
      * The chunks at most: absent, `BLADEBURNER_DRIFT_CHUNKS`; the grown estimate's steps fewer, its own. Raid with
      * the moves an attempt at a time whatever is given (`BLADEBURNER_DRIFT_EXACT_RAID`).
@@ -639,9 +667,14 @@ export function bladeburnerDriftPath(
   // Raid with other actions (#428: the grown estimate's mix): Raid's share in its own city, B4's with Raid there (as the
   // rule's `driftCurve` prices it, Raid's path alone), the others' in theirs, the brain's play over its readings (B4
   // moves the whole plan, one action, each reading: to a city with communities where Raid's plan is the faster, back
-  // where another's is). Both start at the city worked, each moved after each chunk, as a path alone is.
+  // where another's is). Each moved after each chunk, as a path alone is. Raid's starts at the city worked; `played`
+  // (#428's ruling 3), at B4's with Raid there before the first chunk, from where the last step left it.
   const mixed = !raidAlone && parts.some((part) => part.action.name === "Raid");
   let raidWorked = worked;
+  if (mixed && played) {
+    raidWorked = start.raidWorked ?? worked;
+    if (moves) raidWorked = bladeburnerMostFactorCity(cities, raidWorked, true, start.ceiling);
+  }
   const workedBy = (part: BladeburnerDriftPart) => (mixed && part.action.name === "Raid" ? raidWorked : worked);
   const isWorked = (i: number) => i === worked || (mixed && i === raidWorked);
   const curve = { attempts: [0], successes: [0], diplomacy: [0] };
@@ -658,12 +691,17 @@ export function bladeburnerDriftPath(
       if (!(attempts > 0)) continue;
       const at = workedBy(part);
       const city = cities[at] as BladeburnerDriftCity;
+      const raid = part.action.name === "Raid";
+      // `played`: Raid's attempts only while it can run somewhere (`raidRuns`); none with no community anywhere, so
+      // none of its effects. Those that run at their chance given that (the drifted one over it: P(some) there over
+      // P(some) anywhere). 1 with some for sure: main's figures to the bit (x × 1 and x / 1 are x).
+      const runs = played && raid ? raidRuns(cities) : 1;
+      if (!(runs > 0)) continue;
       // Each chance at the chaos held (Diplomacy keeps it at the ceiling between the readings; its time at the end).
       const before = driftedChance(part, reference, city, start.ceiling);
-      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
-      const raid = part.action.name === "Raid";
+      const drift = bladeburnerAttemptDrift(part.action, Math.min(1, before / runs), city.communities);
       const thereBefore = raid ? chanceThere(part, reference, city, start.ceiling) : 0;
-      applyAttempts(cities, at, drift, attempts, { ceiling: start.ceiling, takesCommunities: raid });
+      applyAttempts(cities, at, drift, attempts * runs, { ceiling: start.ceiling, takesCommunities: raid });
       const now = cities[at] as BladeburnerDriftCity;
       // The chunk's attempts each drawn at the chance before it: Σ over j < a of p(j), exact where p is linear in j
       // (the trapezoid and half its fall); one attempt or less, the chance before it.
@@ -703,8 +741,10 @@ export function bladeburnerDriftPath(
     curve.successes.push(successes[0] ?? 0);
     curve.diplomacy.push(diplomacySeconds);
   }
+  // Raid's city on to the next step (`played`): the mix's own, Raid alone's the city worked, else as it came.
+  const raidCity = !played ? undefined : mixed ? raidWorked : raidAlone ? worked : start.raidWorked;
   return {
-    state: { cities, worked, ceiling: start.ceiling },
+    state: { cities, worked, ceiling: start.ceiling, ...(raidCity === undefined ? {} : { raidWorked: raidCity }) },
     chances: parts.map((part, index) =>
       part.attempts > 0
         ? (successes[index] as number) / part.attempts
