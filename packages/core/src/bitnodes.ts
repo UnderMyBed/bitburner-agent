@@ -262,7 +262,8 @@ export function knownBitNodes(): number[] {
  * BN6's best case passes on all 10, 74.8 h at best first-order on its replays with the install's rebuild (74.79 ±
  * 0.65 h on the first series; ×1.38 the bar); keeping's passes on 8 of 10 (unstable across seed series: the climb's
  * ratios were measured against #427's mean path), so it is stated by its mean path, 154.9 h; BN7's two decline on all
- * 10, so stated by their mean paths, 177.0 h at best (×3.27). B7 installs in both, on all 10 series: by the replays
+ * 10, so stated by their mean paths, 177.0 h at best on Windows and 176.2 h on Linux CI (×3.27). B7 installs in both,
+ * on all 10 series and both machines: by the replays
  * where keeping's pass (BN6's first series, 74.8 h against 121.2 h), else by the mean paths (BN6's third and fifth,
  * 117.1 h installing now against 154.9 h; BN7 177.0 h against 247.1 h). Both past the bar: unplayable, BN6 nearer.
  */
