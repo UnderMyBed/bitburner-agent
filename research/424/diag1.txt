@@ -1,0 +1,32 @@
+
+ RUN  v5.0.3 <worktree>
+
+stdout | packages/core/test/zz424-instrument.test.ts > #424 instrument > check 3's tail, decomposed
+reading: horizon 76.29 h, the mix's rate 0.4289 a min; r0 0.2000 a min; parts Bounty Hunter 1 p 0.4178 s 21.0 cycle 72.9 rise 0.535 30.00/h; Retirement 1 p 0.5222 s 17.0 cycle 67.7 rise 0.464 20.84/h
+diag Bounty Hunter first: the mean path's legs Bounty Hunter 27 in 15.3 min, Raid 35 in 60.0 min (spent 75.3 min); the walks' chain 28.0, 52.0 attempts a walk, the tail from 124.7 min; B4's pick there Aevum 14%, Chongqing 8%, Sector-12 1%, New Tokyo 22%, Ishima 24%, Volhaven 31%
+diag Bounty Hunter first: the mean path: worked Volhaven; Aevum pop 1.1248e9 chaos 0.34 comm 60.09; Chongqing pop 1.0286e9 chaos 0.34 comm 60.09; Sector-12 pop 0.7157e9 chaos 0.34 comm 60.09; New Tokyo pop 1.3164e9 chaos 51.65 comm 58.21; Ishima pop 1.2211e9 chaos 0.34 comm 60.09; Volhaven pop 1.2974e9 chaos 0.36 comm 59.99
+diag Bounty Hunter first: the walks' mean: worked New Tokyo; Aevum pop 1.1126e9 chaos 0.49 comm 60.00; Chongqing pop 1.0212e9 chaos 0.49 comm 60.07; Sector-12 pop 0.7378e9 chaos 0.48 comm 60.10; New Tokyo pop 1.3076e9 chaos 45.81 comm 58.20; Ishima pop 1.1798e9 chaos 0.59 comm 59.83; Volhaven pop 1.2269e9 chaos 0.59 comm 59.65
+diag Bounty Hunter first: regrown legs Bounty Hunter 27 in 15.3 min, Raid 42 in 72.0 min; the regrown mean path: worked Volhaven; Aevum pop 1.1284e9 chaos 0.38 comm 60.10; Chongqing pop 1.0328e9 chaos 0.38 comm 60.10; Sector-12 pop 0.7218e9 chaos 0.38 comm 60.10; New Tokyo pop 1.3188e9 chaos 52.01 comm 58.22; Ishima pop 1.2241e9 chaos 0.38 comm 60.10; Volhaven pop 1.2323e9 chaos 0.49 comm 59.64
+diag Raid first: the mean path's legs Raid 29 in 37.6 min, Bounty Hunter 49 in 59.6 min (spent 97.2 min); the walks' chain 30.8, 101.8 attempts a walk, the tail from 165.1 min; B4's pick there Aevum 13%, Chongqing 9%, Sector-12 2%, New Tokyo 27%, Ishima 23%, Volhaven 27%
+diag Raid first: the mean path: worked New Tokyo; Aevum pop 1.1308e9 chaos 0.42 comm 60.12; Chongqing pop 1.0356e9 chaos 0.42 comm 60.12; Sector-12 pop 0.7262e9 chaos 0.42 comm 60.12; New Tokyo pop 1.3643e9 chaos 49.63 comm 58.45; Ishima pop 1.2260e9 chaos 0.42 comm 60.12; Volhaven pop 1.3211e9 chaos 0.42 comm 60.12
+diag Raid first: the walks' mean: worked New Tokyo; Aevum pop 1.1539e9 chaos 0.61 comm 60.18; Chongqing pop 1.0498e9 chaos 0.60 comm 60.19; Sector-12 pop 0.7657e9 chaos 0.61 comm 60.18; New Tokyo pop 1.4035e9 chaos 47.00 comm 58.69; Ishima pop 1.2481e9 chaos 0.69 comm 60.18; Volhaven pop 1.3031e9 chaos 0.64 comm 60.06
+diag Raid first: regrown legs Raid 29 in 37.6 min, Bounty Hunter 97 in 117.9 min; the regrown mean path: worked New Tokyo; Aevum pop 1.1491e9 chaos 0.59 comm 60.19; Chongqing pop 1.0567e9 chaos 0.59 comm 60.19; Sector-12 pop 0.7563e9 chaos 0.59 comm 60.19; New Tokyo pop 1.3759e9 chaos 50.00 comm 58.52; Ishima pop 1.2415e9 chaos 0.59 comm 60.19; Volhaven pop 1.3340e9 chaos 0.59 comm 60.19
+diag tail af26772: Bounty Hunter first 0.4179, Raid first 0.4072, Raid first -2.56%
+diag tail meanPath: Bounty Hunter first 0.4179, Raid first 0.4072, Raid first -2.56%
+diag tail flattened: Bounty Hunter first 0.4179, Raid first 0.4072, Raid first -2.57%
+diag tail walksMean: Bounty Hunter first 0.4004, Raid first 0.4096, Raid first 2.30%
+diag tail chaos: Bounty Hunter first 0.4044, Raid first 0.4075, Raid first 0.76%
+diag tail population: Bounty Hunter first 0.4133, Raid first 0.4112, Raid first -0.51%
+diag tail communities: Bounty Hunter first 0.4179, Raid first 0.4072, Raid first -2.57%
+diag tail worked: Bounty Hunter first 0.5896, Raid first 0.4072, Raid first -30.94%
+diag tail counts: Bounty Hunter first 0.4179, Raid first 0.4072, Raid first -2.56%
+diag tail horizon: Bounty Hunter first 0.4169, Raid first 0.4054, Raid first -2.76%
+diag tail regrowth: Bounty Hunter first 0.4145, Raid first 0.4083, Raid first -1.49%
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  13:18:38
+   Duration  7.51s (tests 97%, import 2%, transform 1%)
+
+watchdog: done; node processes left from this run: 0

@@ -1,0 +1,1211 @@
+// #424's research instrument (its rulings 1 to 3; #434 picks it up). Not run by CI: stored as .txt so no gate (vitest,
+// tsc's coverage check, biome) picks it up. To run: copy to packages/core/test/zz424-instrument.test.ts on branch
+// chain-state (af26772's bladeburnerTailRateAfter), set I424_MODE (decompose, convexity, meanstate, three, gap, diag),
+// I424_WALKS (1200) and I424_H for decompose, and run vitest on that file with --silent=false. diag1.txt and diag2.txt
+// beside it are the diag mode's output (ruling 3's diagnosis). Delete the copy afterwards.
+// #424 research instrument (not in the tree): check 3's tail decomposed.
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { COMBAT_STATS, type CombatPerson, skillExpFor, skillLevelOf } from "../src/bladeburner.ts";
+import {
+  actionHpLoss,
+  actionRankGain,
+  actionRankLoss,
+  actionSuccessChance,
+  BLADEBURNER_DRIFT_PASSES,
+  BLADEBURNER_LEVELLED_ACTIONS,
+  type BladeburnerActionReading,
+  type BladeburnerLevelledAction,
+  type BladeburnerPerson,
+  bladeburnerDriftHorizon,
+  bladeburnerLevelledAction,
+  bladeburnerPlansToTarget,
+  bladeburnerTailMix,
+  bladeburnerTailRate,
+  bladeburnerTailRateAfter,
+  chooseBladeburnerAction,
+  countGrowthPerSecond,
+  maxStaminaOf,
+} from "../src/bladeburner-actions.ts";
+import { BLADEBURNER_BLACK_OPS, blackOpSuccessChance } from "../src/bladeburner-black-ops.ts";
+import { chooseBladeburnerCity, cityCompetenceRatio } from "../src/bladeburner-cities.ts";
+import { chaosDifficultyFactor } from "../src/bladeburner-constants.ts";
+import {
+  BLADEBURNER_EVENT_SECONDS,
+  type BladeburnerDriftCity,
+  bladeburnerAttemptDrift,
+  bladeburnerDriftCurveAt,
+  bladeburnerDriftPath,
+  bladeburnerDriftStart,
+  bladeburnerEventDrift,
+  cityChanceFactor,
+  driftedChance,
+  hospitalCostPerFailure,
+  logScaleMean,
+  migrationShare,
+} from "../src/bladeburner-drift.ts";
+import {
+  blackOpsRouteGrownEstimate,
+  bladeburnerGrownInput,
+  bladeburnerGrowthStart,
+} from "../src/bladeburner-growth.ts";
+import { blackOpsInstallTiming, bladeburnerInstallGain } from "../src/bladeburner-installs.ts";
+import {
+  bladeburnerAttemptsInCount,
+  bladeburnerCycleStep,
+  bladeburnerSecondsToRank,
+} from "../src/bladeburner-targets.ts";
+
+const gameSource = (file: string) =>
+  readFileSync(new URL(`../../../vendor/bitburner-src/src/${file}`, import.meta.url), "utf8");
+
+/** A seeded uniform on [0, 1) (mulberry32): the walk's, the same each run. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** `getRandomIntInclusive` (`utils/helpers/getRandomIntInclusive.ts`) on a seeded uniform. */
+const intIn = (random: () => number, min: number, max: number) => Math.floor(random() * (max - min + 1)) + min;
+
+const action = (name: string) =>
+  BLADEBURNER_LEVELLED_ACTIONS.find((each) => each.name === name) as BladeburnerLevelledAction;
+const SF1_3 = 1.28;
+function combatOf(combat: number): CombatPerson {
+  const each = (value: number) => Object.fromEntries(COMBAT_STATS.map((stat) => [stat, value]));
+  return {
+    skills: each(combat),
+    exp: each(skillExpFor(combat, SF1_3)),
+    mults: Object.fromEntries(
+      COMBAT_STATS.flatMap((stat) => [
+        [stat, SF1_3],
+        [`${stat}_exp`, SF1_3],
+      ]),
+    ),
+  } as CombatPerson;
+}
+function personOf(combat: CombatPerson): BladeburnerPerson {
+  const skills = { hacking: 100, charisma: 50, intelligence: 0 } as BladeburnerPerson["skills"];
+  for (const stat of COMBAT_STATS) skills[stat] = skillLevelOf(combat.exp[stat], SF1_3);
+  return { skills, mults: { bladeburner_success_chance: 1, bladeburner_max_stamina: 1, bladeburner_stamina_gain: 1 } };
+}
+/** The six cities: New Tokyo read, as bn6-skills' seed 1 had it about (1.685e9, chaos 19.8), the others smaller. */
+const SIX: BladeburnerDriftCity[] = [
+  { name: "Aevum", population: 1.1e9, communities: 60, chaos: 0 },
+  { name: "Chongqing", population: 1.0e9, communities: 60, chaos: 0 },
+  { name: "Sector-12", population: 0.675e9, communities: 60, chaos: 0 },
+  { name: "New Tokyo", population: 1.685e9, communities: 60, chaos: 19.8 },
+  { name: "Ishima", population: 1.2e9, communities: 60, chaos: 0 },
+  { name: "Volhaven", population: 1.3e9, communities: 60, chaos: 0 },
+];
+function readAt(who: BladeburnerPerson, count = 20) {
+  const here = SIX[3] as BladeburnerDriftCity;
+  const readings: BladeburnerActionReading[] = BLADEBURNER_LEVELLED_ACTIONS.map((each) => {
+    const chance = actionSuccessChance(each, 1, who, { city: here, penalty: 1 });
+    return { type: each.type, name: each.name, level: 1, maxLevel: 1, count, chance: [chance, chance] };
+  });
+  const maxStamina = maxStaminaOf(who, 0);
+  return { readings, person: who, stamina: maxStamina, maxStamina, rankMultiplier: 1, speed: 1, skills: { read: {} } };
+}
+const PLAN_WALKS = Number(process.env.BLADEBURNER_PLAN_WALKS ?? 1200);
+
+/** A sample's mean and its standard error. */
+function meanOf(xs: readonly number[]): { mean: number; error: number } {
+  const mean = xs.reduce((sum, x) => sum + x, 0) / xs.length;
+  const variance = xs.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, xs.length - 1);
+  return { mean, error: Math.sqrt(variance / xs.length) };
+}
+
+/** A way to work an action in the walks: the rule's plan's own figures for it (its level, time, stamina, chance read). */
+interface WalkedWay {
+  action: BladeburnerLevelledAction;
+  chanceRead: number;
+  seconds: number;
+  stamina: number;
+  gain: number;
+  loss: number;
+}
+
+/** A walk's policy (#421's term 2): the rule's chain, each way worked until its count runs out, then the tail's mix. */
+interface WalkPolicy {
+  /** The plan's own way, then its next-best's where the chain has one (`toTarget.next`). */
+  chain: readonly WalkedWay[];
+  /** The tail's mix (`bladeburnerTailMix` at the rule's horizon): each way and its attempts a second. */
+  tail: readonly { way: WalkedWay; perSecond: number }[];
+}
+
+/**
+ * A plan walked to the target under the game's draws (#418's ruling 2, check 3), from `rank`, by the rule's own policy
+ * (#421's term 2; until then the first way in a greedy order with a count, which is not the rule's tail): each way of
+ * `policy.chain` worked until its count is under 1, then the tail's mix, each of its ways attempted when its attempts
+ * a second times the tail's time reach its attempts made (the most behind first), else Field Analysis's 30 s (the mix's
+ * rest alone, and each way's stamina rest); each attempt's count down 1, success or failure, `Bladeburner.ts:927-976`;
+ * each count regrowing at its mean, `:1386-1393`. An attempt only with its stamina leaving half the max (no penalty,
+ * `staminaPenalty`), the regain a second always. Its success at the chance read times the city's factor
+ * over the city read's (the true population^0.7 over the chaos's factor, `Action.ts:88-103`; Raid 0 with no
+ * communities), its rank ±10% (`addOffset`) and the floor at 0 (`:1267-1275`); its effects as
+ * `completeOperation`/`completeContract` draw them (`:793-890`: Raid's −1% or −(5–10)/10 % and +1–5% chaos and a
+ * community; Bounty Hunter's and Retirement's −1 and +0.02/+0.04 chaos; Investigation's and Undercover's failures a
+ * migration's chance; Sting's); the city B4's before each attempt, by each city's true figure as the brain measures it
+ * at every reading (#420's ruling 2: the round over the six recovers each city's pop/popEst, so the most true
+ * population^0.7 over the chaos's factor, Raid's only where there are communities; until #420 the walks picked by the
+ * estimates, which the events don't move, `City.ts:35-87`, as the brain then did), Diplomacy as B4 spends
+ * it after an attempt over 50 (60 s an attempt at ×keep, taken whole: 60·ln(50/chaos)/ln(keep) s, the city at 50, then
+ * the time); an event each 240–600 s in one of the six as `randomEvent` (`:601-699`) draws it and the decay
+ * (`:1395-1401`) over every second. Left out, labelled: the count's regrowth's draw (its mean taken), the skills'
+ * estimate multiplier (1), the migration's +100 under 1.5e9 (`:597-598`), the levels and skills (the plan's own level
+ * throughout, as the rule prices it), each way's rest taken as Field Analysis's, HP and the hospital (no rank).
+ */
+function walkPlan(
+  policy: WalkPolicy,
+  {
+    rank: from,
+    target,
+    regain,
+    maxStamina,
+    restRank,
+    charisma,
+    cities: read,
+    city: readCity,
+    walks,
+    seed,
+    cityOf,
+  }: {
+    rank: number;
+    target: number;
+    regain: number;
+    maxStamina: number;
+    restRank: number;
+    charisma: number;
+    cities: readonly BladeburnerDriftCity[];
+    city: string;
+    walks: number;
+    seed: number;
+    /** A counterfactual city policy in the tail only: the city index for an attempt (undefined: B4's). */
+    cityOf?: (
+      walk: number,
+      sinceTail: number,
+      pops: number[],
+      comms: number[],
+      chaos: number[],
+      raid: boolean,
+    ) => number | undefined;
+  },
+) {
+  const records: TailRecord[] = [];
+  const keep = 1 - (charisma ** 0.045 + charisma / 1e3) / 100;
+  const factorOf = (pop: number, chaos: number) => Math.max(0, pop) ** 0.7 / chaosDifficultyFactor(chaos);
+  const home = read.findIndex((city) => city.name === readCity);
+  const reference = factorOf(
+    (read[home] as BladeburnerDriftCity).population,
+    (read[home] as BladeburnerDriftCity).chaos,
+  );
+  const times: number[] = [];
+  const attemptsOf: number[] = [];
+  const own = (policy.chain[0] as WalkedWay).action.name;
+  // Each action's count by name (a mix may work one action at several ways).
+  const names = [...new Set([...policy.chain, ...policy.tail.map((part) => part.way)].map((way) => way.action.name))];
+  // The plan's own action (`policy.chain[0]`'s), over every walk (#420's ruling 3, item 4: the priced time's terms against
+  // the walks'): its attempts, their chances summed, the time worked on them, and Diplomacy's after them.
+  const first = { attempts: 0, chance: 0, atMean: 0, seconds: 0, diplomacy: 0, clock: 0 };
+  // The walks' time and rank by term (#422's review: each term of the priced time against the walk): the plan's own
+  // action, the others (the tail), each one's Diplomacy, and the rests; the rank each brought.
+  const terms = {
+    firstSeconds: 0,
+    firstDiplomacy: 0,
+    firstRank: 0,
+    otherSeconds: 0,
+    otherDiplomacy: 0,
+    otherRank: 0,
+    otherAttempts: 0,
+    restSeconds: 0,
+    restRank: 0,
+  };
+  // The tail's own record over every walk (#421's term 2): each way's attempts made and the tail's seconds.
+  const tailMade = policy.tail.map(() => 0);
+  let tailSeconds = 0;
+  // And the chain's: each of its ways' attempts in its stretch.
+  const chainMade = policy.chain.map(() => 0);
+  for (let walk = 0; walk < walks; walk++) {
+    // Two streams a walk (common random numbers: a walk's events the same draws under either plan, as its own
+    // attempts'), so the plans' gap is read walk by walk.
+    const events = seeded(seed + 7919 * walk);
+    const random = seeded(seed + 7919 * walk + 104729);
+    const offset = (x: number) => x * (1 + (random() * 2 - 1) * 0.1);
+    const pops = read.map((city) => city.population);
+    const comms = read.map((city) => city.communities);
+    const chaos = read.map((city) => city.chaos);
+    const counts = new Map(names.map((name) => [name, 20]));
+    const growth = new Map(names.map((name) => [name, countGrowthPerSecond(action(name))]));
+    // Where the walk is in the chain (past its end: the tail, from `tailFrom`), and each tail way's attempts made.
+    let phase = 0;
+    let tailFrom = 0;
+    const made = policy.tail.map(() => 0);
+    let stamina = maxStamina;
+    let rank = from;
+    let clock = 0;
+    let decayed = 0;
+    let next = intIn(events, 240, 600);
+    let attempts = 0;
+    let rec: TailRecord | null = null;
+    const decayTo = (t: number) => {
+      for (const i of chaos.keys()) chaos[i] = Math.max(0, (chaos[i] as number) - 0.0001 * (t - decayed));
+      decayed = t;
+    };
+    const migrate = (s: number, to: number, share: number) => {
+      const count = Math.round((pops[s] as number) * share);
+      pops[s] = (pops[s] as number) - count;
+      pops[to] = (pops[to] as number) + count;
+    };
+    const other = (s: number, rng: () => number) => {
+      const d = Math.floor(rng() * 5);
+      return d >= s ? d + 1 : d;
+    };
+    const migration = (s: number, rng: () => number) => {
+      const to = other(s, rng);
+      let share = intIn(rng, 3, 15) / 100;
+      if (rng() < 0.05 && (comms[s] as number) > 0) {
+        share *= intIn(rng, 2, 4);
+        comms[s] = (comms[s] as number) - 1;
+        comms[to] = (comms[to] as number) + 1;
+      }
+      migrate(s, to, share);
+    };
+    const grow = (s: number, share: number) => {
+      const change = Math.round((pops[s] as number) * share);
+      pops[s] = (pops[s] as number) + change;
+      return change;
+    };
+    const event = () => {
+      const kind = events();
+      const s = Math.floor(events() * 6);
+      if (kind <= 0.05) {
+        comms[s] = (comms[s] as number) + 1;
+        grow(s, intIn(events, 10, 20) / 100);
+      } else if (kind <= 0.1) {
+        if ((comms[s] as number) <= 0) {
+          comms[s] = 1;
+          grow(s, intIn(events, 10, 20) / 100);
+        } else {
+          const d = other(s, events);
+          comms[s] = (comms[s] as number) - 1;
+          comms[d] = (comms[d] as number) + 1;
+          migrate(s, d, intIn(events, 10, 20) / 100);
+        }
+      } else if (kind <= 0.3) grow(s, intIn(events, 8, 24) / 100);
+      else if (kind <= 0.5) migration(s, events);
+      else if (kind <= 0.7) chaos[s] = ((chaos[s] as number) + 1) * (1 + intIn(events, 5, 20) / 100);
+      else if (kind <= 0.9) grow(s, -intIn(events, 8, 20) / 100);
+    };
+    const pass = (dt: number) => {
+      const t = clock + dt;
+      while (next <= t) {
+        decayTo(next);
+        event();
+        next += intIn(events, 240, 600);
+      }
+      decayTo(t);
+      clock = t;
+      stamina = Math.min(maxStamina, stamina + regain * dt);
+      for (const name of names) counts.set(name, (counts.get(name) as number) + (growth.get(name) as number) * dt);
+    };
+    const countOf = (way: WalkedWay) => counts.get(way.action.name) as number;
+    const workable = (way: WalkedWay) =>
+      stamina - way.stamina >= maxStamina / 2 && (way.action.name !== "Raid" || comms.some((c) => c > 0));
+    while (rank < target && clock < 1e8) {
+      // The chain: each way until its count is under 1 (Raid's with no communities anywhere, its end too).
+      while (
+        phase < policy.chain.length &&
+        (countOf(policy.chain[phase] as WalkedWay) < 1 ||
+          ((policy.chain[phase] as WalkedWay).action.name === "Raid" && !comms.some((c) => c > 0)))
+      ) {
+        phase++;
+        if (phase === policy.chain.length) {
+          tailFrom = clock;
+          rec = {
+            start: {
+              pops: [...pops],
+              comms: [...comms],
+              chaos: [...chaos],
+              rank,
+              clock,
+              counts: Object.fromEntries(counts),
+            },
+            end: { rank, clock },
+            walk,
+            byName: {},
+            restSeconds: 0,
+            restRank: 0,
+          };
+        }
+      }
+      let way: WalkedWay | undefined;
+      let part = -1;
+      if (phase < policy.chain.length) {
+        const each = policy.chain[phase] as WalkedWay;
+        if (workable(each)) {
+          way = each;
+          chainMade[phase] = (chainMade[phase] as number) + 1;
+        }
+      } else {
+        // The tail: the way most behind its share (its attempts a second over the tail's time, less those made).
+        let behind = 0;
+        for (const [k, { way: each, perSecond }] of policy.tail.entries()) {
+          const owed = perSecond * (clock - tailFrom) - (made[k] as number);
+          if (owed >= behind && countOf(each) >= 1 && workable(each) && (part < 0 || owed > behind)) {
+            behind = owed;
+            part = k;
+          }
+        }
+        if (part >= 0) {
+          way = (policy.tail[part] as (typeof policy.tail)[number]).way;
+          made[part] = (made[part] as number) + 1;
+        }
+      }
+      if (way === undefined) {
+        pass(30);
+        rank += restRank * 30;
+        terms.restSeconds += 30;
+        terms.restRank += restRank * 30;
+        if (rec !== null) {
+          rec.restSeconds += 30;
+          rec.restRank += restRank * 30;
+        }
+        continue;
+      }
+      const raid = way.action.name === "Raid";
+      // B4's city: the most true factor, measured each reading (#420; Raid's among those with communities).
+      let city = -1;
+      for (const i of pops.keys()) {
+        if (raid && !((comms[i] as number) > 0)) continue;
+        if (
+          city < 0 ||
+          factorOf(pops[i] as number, chaos[i] as number) > factorOf(pops[city] as number, chaos[city] as number)
+        )
+          city = i;
+      }
+      if (rec !== null && cityOf !== undefined) {
+        const chosen = cityOf(walk, clock - tailFrom, pops, comms, chaos, raid);
+        if (chosen !== undefined) city = chosen;
+      }
+      counts.set(way.action.name, countOf(way) - 1);
+      stamina -= way.stamina;
+      pass(way.seconds);
+      attempts++;
+      const p = Math.min(1, (way.chanceRead * factorOf(pops[city] as number, chaos[city] as number)) / reference);
+      const mine = way.action.name === own;
+      if (mine) {
+        first.attempts += 1;
+        first.chance += p;
+        first.seconds += way.seconds;
+        first.clock += clock;
+        // At the six's mean population and chaos (those with communities for Raid): the mean path's city, where the
+        // six alike stay alike, against B4's pick of the best of six that the events spread apart.
+        const pool = [...pops.keys()].filter((k) => !raid || (comms[k] as number) > 0);
+        const meanPop = pool.reduce((sum, k) => sum + (pops[k] as number), 0) / pool.length;
+        const meanChaos = pool.reduce((sum, k) => sum + (chaos[k] as number), 0) / pool.length;
+        first.atMean += Math.min(1, (way.chanceRead * factorOf(meanPop, meanChaos)) / reference);
+      }
+      const success = random() < p;
+      const before = rank;
+      rank = Math.max(0, rank + (success ? offset(way.gain) : -offset(way.loss)));
+      if (mine) {
+        terms.firstSeconds += way.seconds;
+        terms.firstRank += rank - before;
+      } else {
+        terms.otherSeconds += way.seconds;
+        terms.otherRank += rank - before;
+        terms.otherAttempts += 1;
+      }
+      if (rec !== null) {
+        rec.byName[way.action.name] ??= {
+          attempts: 0,
+          p: 0,
+          successes: 0,
+          rank: 0,
+          seconds: 0,
+          diplomacy: 0,
+          gain: way.gain,
+          loss: way.loss,
+          cities: [0, 0, 0, 0, 0, 0],
+        };
+        const r = rec.byName[way.action.name] as TailRecord["byName"][string];
+        r.attempts += 1;
+        r.p += p;
+        r.successes += success ? 1 : 0;
+        r.rank += rank - before;
+        r.seconds += way.seconds;
+        r.cities[city] = (r.cities[city] as number) + 1;
+      }
+      switch (way.action.name) {
+        case "Raid":
+          if (success) {
+            grow(city, -0.01);
+            comms[city] = (comms[city] as number) - 1;
+          } else grow(city, intIn(random, -10, -5) / 1000);
+          chaos[city] = (chaos[city] as number) * (1 + intIn(random, 1, 5) / 100);
+          break;
+        case "Bounty Hunter":
+        case "Retirement":
+          if (success) {
+            pops[city] = (pops[city] as number) - 1;
+            chaos[city] = (chaos[city] as number) + (way.action.name === "Retirement" ? 0.04 : 0.02);
+          }
+          break;
+        case "Investigation":
+        case "Undercover Operation":
+          if (!success && random() < (way.action.name === "Investigation" ? 0.1 : 0.15)) migration(city, random);
+          break;
+        case "Sting Operation":
+          if (success) grow(city, -0.001);
+          chaos[city] = (chaos[city] as number) + 0.1;
+          break;
+      }
+      // Diplomacy as B4 spends it: the city back to 50, its time then.
+      if ((chaos[city] as number) > 50) {
+        const seconds = (60 * Math.log(50 / (chaos[city] as number))) / Math.log(keep);
+        chaos[city] = 50;
+        if (mine) {
+          first.diplomacy += seconds;
+          terms.firstDiplomacy += seconds;
+        } else terms.otherDiplomacy += seconds;
+        if (rec !== null) (rec.byName[way.action.name] as TailRecord["byName"][string]).diplomacy += seconds;
+        pass(seconds);
+      }
+    }
+    times.push(clock);
+    attemptsOf.push(attempts);
+    if (rec !== null) {
+      rec.end = { rank, clock };
+      records.push(rec);
+    }
+    if (phase >= policy.chain.length) {
+      tailSeconds += clock - tailFrom;
+      for (const k of made.keys()) tailMade[k] = (tailMade[k] as number) + (made[k] as number);
+    }
+  }
+  return {
+    times,
+    ...meanOf(times),
+    tail: { made: tailMade, seconds: tailSeconds },
+    chain: chainMade.map((made) => made / walks),
+    attempts: attemptsOf.reduce((a, b) => a + b, 0) / walks,
+    first: {
+      attempts: first.attempts / walks,
+      chance: first.attempts > 0 ? first.chance / first.attempts : 0,
+      atMean: first.attempts > 0 ? first.atMean / first.attempts : 0,
+      diplomacy: first.attempts > 0 ? first.diplomacy / first.attempts : 0,
+      share: first.seconds / walks,
+      meanClock: first.attempts > 0 ? first.clock / first.attempts : 0,
+    },
+    records,
+    terms: Object.fromEntries(Object.entries(terms).map(([key, value]) => [key, value / walks])) as typeof terms,
+  };
+}
+
+interface TailRecord {
+  start: { pops: number[]; comms: number[]; chaos: number[]; rank: number; clock: number; counts: Record<string, number> };
+  end: { rank: number; clock: number };
+  walk: number;
+  byName: Record<
+    string,
+    {
+      attempts: number;
+      p: number;
+      successes: number;
+      rank: number;
+      seconds: number;
+      diplomacy: number;
+      gain: number;
+      loss: number;
+      cities: number[];
+    }
+  >;
+  restSeconds: number;
+  restRank: number;
+}
+// ---- #424 instrument: the tail's rate at each walk's own state against the walk's realised, by term. ----
+const I_WALKS = Number(process.env.I424_WALKS ?? 1200);
+const I_RULED = Number(process.env.I424_RULED ?? 20);
+const I_MODE = process.env.I424_MODE ?? "decompose";
+
+describe("#424 instrument", () => {
+  test("check 3's tail, decomposed", () => {
+    const combat = combatOf(100);
+    const who = personOf(combat);
+    const input = readAt(who);
+    const drift = { cities: SIX, city: "New Tokyo" };
+    const target = { rank: 150, target: 2500 };
+    const plans = bladeburnerPlansToTarget({ ...input, target, drift });
+    const chosen = plans[0] as (typeof plans)[number];
+    const second = chooseBladeburnerAction(input);
+    const rival = plans.find(
+      (plan) => plan.work?.name === second.work?.name && plan.rest.name === second.rest.name,
+    ) as (typeof plans)[number];
+    const alone = plans.find((plan) => plan.work === null) as (typeof plans)[number];
+    const wayOf = (plan: (typeof plans)[number]): WalkedWay => {
+      const work = plan.work as NonNullable<(typeof plan)["work"]>;
+      const each = action(work.name);
+      return {
+        action: each,
+        chanceRead: work.drift?.chanceRead ?? work.chance,
+        seconds: work.seconds,
+        stamina: work.stamina,
+        gain: actionRankGain(each, work.level, 1),
+        loss: actionRankLoss(each, work.level),
+      };
+    };
+    const horizonSeconds = chosen.work?.drift?.horizonSeconds as number;
+    const mix = bladeburnerTailMix({ ...input, target, drift: { ...drift, horizonSeconds } });
+    const planAt = (name: string, level: number) => {
+      const plan = plans.find((each) => each.work?.name === name && each.work.level === level);
+      if (plan === undefined) throw new Error(`no plan for ${name} ${level}`);
+      return plan;
+    };
+    const tail = mix.work.map((part) => ({
+      way: { ...wayOf(planAt(part.name, part.level)), seconds: part.attemptSeconds },
+      perSecond: part.attemptsPerSecond,
+    }));
+    const policyOf = (first: (typeof plans)[number]): WalkPolicy => {
+      const next = first.toTarget?.next;
+      if (next === undefined) return { chain: [wayOf(first)], tail };
+      if (next.name === null || next.level === null) throw new Error("resting alone next");
+      return { chain: [wayOf(first), wayOf(planAt(next.name, next.level))], tail };
+    };
+    const r0 = alone.rankPerSecond;
+    const setting = {
+      ...target,
+      regain: chosen.regain,
+      maxStamina: input.maxStamina,
+      restRank: r0,
+      charisma: who.skills.charisma,
+      cities: SIX,
+      city: "New Tokyo",
+      walks: I_WALKS,
+    };
+    const factorOf = (pop: number, chaos: number) => Math.max(0, pop) ** 0.7 / chaosDifficultyFactor(chaos);
+    console.log(
+      `reading: horizon ${(horizonSeconds / 3600).toFixed(2)} h, the mix's rate ${(mix.rate * 60).toFixed(4)} a min; r0 ${(r0 * 60).toFixed(4)} a min; parts ` +
+        mix.work
+          .map(
+            (w) =>
+              `${w.name} ${w.level} p ${w.chance.toFixed(4)} s ${w.attemptSeconds.toFixed(1)} cycle ${w.cycleSeconds.toFixed(1)} rise ${w.rise.toFixed(3)} ${(w.attemptsPerSecond * 3600).toFixed(2)}/h`,
+          )
+          .join("; "),
+    );
+    // A walk's state at its tail's start as a reading there: the cities, B4's city, each chance re-based there.
+    const stateInput = (r: TailRecord, horizon?: number) => {
+      const cities: BladeburnerDriftCity[] = SIX.map((c, i) => ({
+        name: c.name,
+        population: r.start.pops[i] as number,
+        communities: r.start.comms[i] as number,
+        chaos: r.start.chaos[i] as number,
+      }));
+      let best = 0;
+      for (const i of cities.keys()) {
+        const c = cities[i] as BladeburnerDriftCity;
+        const b = cities[best] as BladeburnerDriftCity;
+        if (factorOf(c.population, c.chaos) > factorOf(b.population, b.chaos)) best = i;
+      }
+      const there = cities[best] as BladeburnerDriftCity;
+      const readings = input.readings.map((read) => {
+        const a = bladeburnerLevelledAction(read.type, read.name);
+        if (a === null) return read;
+        const c = driftedChance({ action: a, chance: read.chance[0] }, SIX[3] as BladeburnerDriftCity, there);
+        const count = r.start.counts[read.name] ?? read.count + countGrowthPerSecond(a) * r.start.clock;
+        return { ...read, count, chance: [c, c] as [number, number] };
+      });
+      const base = { ...input, readings, drift: { cities, city: there.name } };
+      const H =
+        horizon ?? (bladeburnerDriftHorizon({ ...base, target: { rank: r.start.rank, target: 2500 } }) as number);
+      return { input: { ...base, drift: { ...base.drift, horizonSeconds: H } }, city: there.name, H };
+    };
+    if (I_MODE === "diag") {
+      // Ruling 3: the mean path's state after the stretches against the walks' mean state, city by city; the tail
+      // priced (af26772's way: bladeburnerTailRate there, re-based, counts carried, the horizon left) with each
+      // feature of the walks' mean swapped in alone.
+      const reference = { ...(SIX[3] as BladeburnerDriftCity) };
+      const fmt = (x: number) => x.toFixed(4);
+      const commMean = (c: BladeburnerDriftCity) => {
+        const mix = c.communitiesMix;
+        if (mix === undefined) return c.communities;
+        return mix.probs.reduce((s, p, i) => s + p * (mix.low + i), 0);
+      };
+      const chaosMean = (c: BladeburnerDriftCity) => {
+        const mix = c.chaosMix;
+        if (mix === undefined) return c.chaos;
+        const mass = mix.zero + mix.cohorts.reduce((s, k) => s + k.mass, 0);
+        return mix.cohorts.reduce((s, k) => s + k.mass * k.chaos, 0) / mass;
+      };
+      const flat = (cities: readonly BladeburnerDriftCity[]): BladeburnerDriftCity[] =>
+        cities.map((c) => ({ name: c.name, population: c.population, communities: commMean(c), chaos: chaosMean(c) }));
+      const b4 = (cities: readonly BladeburnerDriftCity[]) => {
+        let best = 0;
+        for (const i of cities.keys()) {
+          const c = cities[i] as BladeburnerDriftCity;
+          const b = cities[best] as BladeburnerDriftCity;
+          if (factorOf(c.population, chaosMean(c)) > factorOf(b.population, chaosMean(b))) best = i;
+        }
+        return (cities[best] as BladeburnerDriftCity).name;
+      };
+      const tailThere = (
+        cities: BladeburnerDriftCity[],
+        worked: string,
+        ceiling: number,
+        spent: number,
+        counts: (name: string, a: BladeburnerLevelledAction) => number,
+      ) => {
+        const there = cities.find((c) => c.name === worked) as BladeburnerDriftCity;
+        const readings = input.readings.map((read) => {
+          const a = bladeburnerLevelledAction(read.type, read.name);
+          if (a === null) return read;
+          const re = (c: number) => driftedChance({ action: a, chance: c }, reference, there, ceiling);
+          return { ...read, count: counts(read.name, a), chance: [re(read.chance[0]), re(read.chance[1])] as [number, number] };
+        });
+        return (
+          60 *
+          bladeburnerTailRate({
+            ...input,
+            readings,
+            target,
+            drift: { cities, city: worked, horizonSeconds: Math.max(0, horizonSeconds - spent) },
+          })
+        );
+      };
+      const row = (label: string, cities: readonly BladeburnerDriftCity[], worked: string) =>
+        `${label}: worked ${worked}; ` +
+        cities
+          .map(
+            (c) =>
+              `${c.name} pop ${(c.population / 1e9).toFixed(4)}e9 chaos ${chaosMean(c).toFixed(2)} comm ${commMean(c).toFixed(2)}`,
+          )
+          .join("; ");
+      const results: Record<string, Record<string, number>> = {};
+      for (const [label, plan] of [
+        ["Bounty Hunter first", chosen],
+        ["Raid first", rival],
+      ] as const) {
+        const policy = policyOf(plan);
+        // The chain's legs as af26772 prices them (its printed legs: the plan's own step with its reserve, then the
+        // next-best's withCount step, its count the one read).
+        const legsOf = (regrown: boolean) => {
+          const legs: { action: BladeburnerLevelledAction; chance: number; attempts: number; seconds: number }[] = [];
+          const own = plan.work as NonNullable<(typeof plan)["work"]>;
+          const ownLeg =
+            own.name === "Bounty Hunter"
+              ? { attempts: 27, seconds: 15.3 * 60 }
+              : { attempts: 29, seconds: 37.6 * 60 };
+          legs.push({ action: action(own.name), chance: own.drift?.chanceRead ?? own.chance, ...ownLeg });
+          const nextWay = policy.chain[1] as WalkedWay;
+          const nextPlan = planAt(nextWay.action.name, 1);
+          const nw = nextPlan.work as NonNullable<(typeof nextPlan)["work"]>;
+          const cycle = (nw.seconds + nw.diplomacySeconds) / nextPlan.duty;
+          const growth = countGrowthPerSecond(nextWay.action);
+          const count = regrown ? 20 + growth * ownLeg.seconds : 20;
+          const attempts = bladeburnerAttemptsInCount(count, growth, cycle);
+          legs.push({ action: nextWay.action, chance: nw.drift?.chanceRead ?? nw.chance, attempts, seconds: attempts * cycle });
+          return legs;
+        };
+        const pathAfter = (legs: ReturnType<typeof legsOf>) => {
+          let state = bladeburnerDriftStart(SIX, "New Tokyo") as Parameters<typeof bladeburnerDriftPath>[0];
+          let spent = 0;
+          for (const leg of legs) {
+            state = bladeburnerDriftPath(state, reference, [{ action: leg.action, chance: leg.chance, attempts: leg.attempts }], leg.seconds, {
+              charisma: who.skills.charisma,
+              moves: true,
+            }).state;
+            spent += leg.seconds;
+          }
+          return { state, spent };
+        };
+        const legs = legsOf(false);
+        const { state, spent } = pathAfter(legs);
+        const meanCounts = (name: string, a: BladeburnerLevelledAction) => {
+          const used = legs.reduce((s, l) => s + (l.action.name === name ? l.attempts : 0), 0);
+          const read = input.readings.find((r) => r.name === name) as (typeof input.readings)[number];
+          return Math.max(0, read.count + countGrowthPerSecond(a) * spent - used);
+        };
+        const mpWorked = (state.cities[state.worked] as BladeburnerDriftCity).name;
+        const af = bladeburnerTailRateAfter({ ...input, target, drift: { ...drift, horizonSeconds } }, legs);
+        // The walks' mean state at their tail starts.
+        const walked = walkPlan(policy, { ...setting, seed: 3861 });
+        const recs = walked.records;
+        const n = recs.length;
+        const avg = (f: (r: TailRecord) => number) => recs.reduce((s, r) => s + f(r), 0) / n;
+        const wCities: BladeburnerDriftCity[] = SIX.map((c, i) => ({
+          name: c.name,
+          population: avg((r) => r.start.pops[i] as number),
+          communities: avg((r) => r.start.comms[i] as number),
+          chaos: avg((r) => r.start.chaos[i] as number),
+        }));
+        const wClock = avg((r) => r.start.clock);
+        const picks = SIX.map(() => 0);
+        for (const r of recs) {
+          let best = 0;
+          for (const i of SIX.keys())
+            if (factorOf(r.start.pops[i] as number, r.start.chaos[i] as number) > factorOf(r.start.pops[best] as number, r.start.chaos[best] as number)) best = i;
+          picks[best] = (picks[best] as number) + 1;
+        }
+        const wWorked = b4(wCities);
+        const wCounts = (name: string, a: BladeburnerLevelledAction) => {
+          const tracked = recs.every((r) => r.start.counts[name] !== undefined);
+          const read = input.readings.find((r) => r.name === name) as (typeof input.readings)[number];
+          return tracked ? avg((r) => r.start.counts[name] as number) : read.count + countGrowthPerSecond(a) * wClock;
+        };
+        console.log(
+          `diag ${label}: the mean path's legs ${legs.map((l) => `${l.action.name} ${l.attempts} in ${(l.seconds / 60).toFixed(1)} min`).join(", ")} (spent ${(spent / 60).toFixed(1)} min); the walks' chain ${walked.chain.map((x) => x.toFixed(1)).join(", ")} attempts a walk, the tail from ${(wClock / 60).toFixed(1)} min; B4's pick there ${SIX.map((c, i) => `${c.name} ${((100 * (picks[i] as number)) / n).toFixed(0)}%`).join(", ")}`,
+        );
+        console.log(`diag ${label}: ${row("the mean path", state.cities, mpWorked)}`);
+        console.log(`diag ${label}: ${row("the walks' mean", wCities, wWorked)}`);
+        const F = flat(state.cities);
+        const swap = (key: "population" | "chaos" | "communities") =>
+          F.map((c, i) => ({ ...c, [key]: (wCities[i] as BladeburnerDriftCity)[key] }));
+        const r: Record<string, number> = {
+          af26772: 60 * (af as number),
+          meanPath: tailThere(state.cities, mpWorked, state.ceiling, spent, meanCounts),
+          flattened: tailThere(F, mpWorked, 50, spent, meanCounts),
+          walksMean: tailThere(wCities, wWorked, 50, wClock, wCounts),
+          chaos: tailThere(swap("chaos"), mpWorked, 50, spent, meanCounts),
+          chaosNewTokyo: tailThere(
+            F.map((c, i) => (c.name === "New Tokyo" ? { ...c, chaos: (wCities[i] as BladeburnerDriftCity).chaos } : c)),
+            b4(F.map((c, i) => (c.name === "New Tokyo" ? { ...c, chaos: (wCities[i] as BladeburnerDriftCity).chaos } : c))),
+            50,
+            spent,
+            meanCounts,
+          ),
+          chaosOthers: tailThere(
+            F.map((c, i) => (c.name !== "New Tokyo" ? { ...c, chaos: (wCities[i] as BladeburnerDriftCity).chaos } : c)),
+            mpWorked,
+            50,
+            spent,
+            meanCounts,
+          ),
+          chaosNewTokyoHeld: tailThere(
+            F.map((c) => (c.name === "New Tokyo" ? { ...c, chaos: Math.min(50, c.chaos) } : c)),
+            b4(F.map((c) => (c.name === "New Tokyo" ? { ...c, chaos: Math.min(50, c.chaos) } : c))),
+            50,
+            spent,
+            meanCounts,
+          ),
+          population: tailThere(swap("population"), mpWorked, 50, spent, meanCounts),
+          communities: tailThere(swap("communities"), mpWorked, 50, spent, meanCounts),
+          worked: tailThere(F, wWorked, 50, spent, meanCounts),
+          counts: tailThere(F, mpWorked, 50, spent, wCounts),
+          horizon: tailThere(F, mpWorked, 50, wClock, meanCounts),
+        };
+        // The regrowth (step 3): the next-best's count regrown over the first stretch.
+        const regrownLegs = legsOf(true);
+        const regrown = pathAfter(regrownLegs);
+        r.regrowth = tailThere(regrown.state.cities, (regrown.state.cities[regrown.state.worked] as BladeburnerDriftCity).name, regrown.state.ceiling, regrown.spent, (name, a) => {
+          const used = regrownLegs.reduce((s, l) => s + (l.action.name === name ? l.attempts : 0), 0);
+          const read = input.readings.find((x) => x.name === name) as (typeof input.readings)[number];
+          return Math.max(0, read.count + countGrowthPerSecond(a) * regrown.spent - used);
+        });
+        console.log(
+          `diag ${label}: regrown legs ${regrownLegs.map((l) => `${l.action.name} ${l.attempts} in ${(l.seconds / 60).toFixed(1)} min`).join(", ")}; ` +
+            `${row("the regrown mean path", regrown.state.cities, (regrown.state.cities[regrown.state.worked] as BladeburnerDriftCity).name)}`,
+        );
+        results[label] = r;
+      }
+      const a = results["Bounty Hunter first"] as Record<string, number>;
+      const b = results["Raid first"] as Record<string, number>;
+      for (const key of Object.keys(a)) {
+        const x = a[key] as number;
+        const y = b[key] as number;
+        console.log(
+          `diag tail ${key}: Bounty Hunter first ${fmt(x)}, Raid first ${fmt(y)}, Raid first ${(100 * (y / x - 1)).toFixed(2)}%`,
+        );
+      }
+      return;
+    }
+    if (I_MODE === "gap") {
+      // The driftCurve gap (#431's note): Raid's path alone (the rule's, B4's moves) drifting to no community anywhere.
+      // Raid alone at its most attempts over the horizon (its count and regrowth: more than any plan prices), from the
+      // reading and from each walk's tail start (the horizon left), in 16 legs: P(no community anywhere) after each.
+      const raid = action("Raid");
+      const raidRead = (input.readings.find((r) => r.name === "Raid") as (typeof input.readings)[number]).chance[0];
+      const someOf = (c: BladeburnerDriftCity) => {
+        const mix = (c as { communitiesMix?: { low: number; probs: number[] } }).communitiesMix;
+        if (mix === undefined) return c.communities >= 1 ? 1 : 0;
+        return mix.low > 0 ? 1 : 1 - (mix.probs[0] ?? 0);
+      };
+      const worst = (cities: BladeburnerDriftCity[], worked: number, count: number, H: number) => {
+        let state = { cities, worked, ceiling: 50 } as Parameters<typeof bladeburnerDriftPath>[0];
+        const attempts = count + countGrowthPerSecond(raid) * H;
+        let most = 0;
+        let leastSome = 6;
+        for (let leg = 0; leg < 16; leg++) {
+          state = bladeburnerDriftPath(
+            state,
+            SIX[3] as BladeburnerDriftCity,
+            [{ action: raid, chance: raidRead, attempts: attempts / 16 }],
+            H / 16,
+            { charisma: who.skills.charisma, moves: true },
+          ).state;
+          const none = state.cities.reduce((p, c) => p * (1 - someOf(c)), 1);
+          most = Math.max(most, none);
+          leastSome = Math.min(leastSome, state.cities.reduce((s, c) => s + c.communities, 0));
+        }
+        return { most, leastSome, attempts };
+      };
+      const atReading = worst(SIX.map((c) => ({ ...c })), 3, 20, horizonSeconds);
+      console.log(
+        `gap: from the reading, Raid alone ${atReading.attempts.toFixed(0)} attempts over ${(horizonSeconds / 3600).toFixed(1)} h: P(no community anywhere) at most ${atReading.most.toExponential(2)}, the communities' mean total at least ${atReading.leastSome.toFixed(1)}`,
+      );
+      for (const [label, plan] of [
+        ["Bounty Hunter first", chosen],
+        ["Raid first", rival],
+      ] as const) {
+        const recs = walkPlan(policyOf(plan), { ...setting, seed: 3861 }).records.slice(0, I_RULED);
+        let most = 0;
+        let leastSome = Number.POSITIVE_INFINITY;
+        let leastComms = Number.POSITIVE_INFINITY;
+        for (const r of recs) {
+          const cities = SIX.map((c, i) => ({
+            name: c.name,
+            population: r.start.pops[i] as number,
+            communities: r.start.comms[i] as number,
+            chaos: r.start.chaos[i] as number,
+          }));
+          leastComms = Math.min(leastComms, ...r.start.comms);
+          let best = 0;
+          for (const i of cities.keys()) {
+            if ((cities[i] as BladeburnerDriftCity).communities > 0 && factorOf(r.start.pops[i] as number, r.start.chaos[i] as number) > factorOf(r.start.pops[best] as number, r.start.chaos[best] as number)) best = i;
+          }
+          const w = worst(cities, best, r.start.counts.Raid ?? 0, Math.max(0, horizonSeconds - r.start.clock));
+          most = Math.max(most, w.most);
+          leastSome = Math.min(leastSome, w.leastSome);
+        }
+        console.log(
+          `gap: ${label}, ${recs.length} walks' tail starts (the fewest communities in a city there ${leastComms}): P(no community anywhere) on Raid's path at most ${most.toExponential(2)}, the communities' mean total at least ${leastSome.toFixed(1)}`,
+        );
+      }
+      return;
+    }
+    if (I_MODE === "three") {
+      // Check 3's three plans (#421's ruling 6's third: Retirement first, its best-priced way): priced, walked, bias.
+      const ret = plans
+        .filter((each) => each.work?.name === "Retirement")
+        .sort((x, y) => (x.toTarget?.seconds as number) - (y.toTarget?.seconds as number))[0] as (typeof plans)[number];
+      const rows: { label: string; priced: number; walked: ReturnType<typeof walkPlan> }[] = [];
+      for (const [label, plan] of [
+        ["Bounty Hunter first", chosen],
+        ["Raid first", rival],
+        ["Retirement first", ret],
+      ] as const) {
+        const walked = walkPlan(policyOf(plan), { ...setting, seed: 3861 });
+        rows.push({ label, priced: plan.toTarget?.seconds as number, walked });
+        console.log(
+          `three: ${label} (${plan.work?.name} ${plan.work?.level} with ${plan.rest.name}, then ${plan.toTarget?.next?.name ?? "the tail"}): priced ${(plan.toTarget?.seconds as number / 60).toFixed(1)}, walked ${(walked.mean / 60).toFixed(1)} ± ${(walked.error / 60).toFixed(1)}, bias ${(((plan.toTarget?.seconds as number) - walked.mean) / 60).toFixed(1)} min`,
+        );
+      }
+      const [a, b] = rows as [(typeof rows)[number], (typeof rows)[number]];
+      const gap = meanOf(b.walked.times.map((t, i) => t - (a.walked.times[i] as number)));
+      const biasA = a.priced - a.walked.mean;
+      const biasB = b.priced - b.walked.mean;
+      console.log(
+        `three: the rule picks ${chosen.work?.name} ${chosen.work?.level} with ${chosen.rest.name}; the walks' gap (Raid first − Bounty Hunter first) ${(gap.mean / 60).toFixed(1)} ± ${(gap.error / 60).toFixed(1)} min; the error of the difference |${(biasA / 60).toFixed(1)} − ${(biasB / 60).toFixed(1)}| + 3 × ${(gap.error / 60).toFixed(1)} = ${((Math.abs(biasA - biasB) + 3 * gap.error) / 60).toFixed(1)} min; the pessimism ${(100 * (1 - a.priced / a.walked.mean)).toFixed(1)}% / ${(100 * (1 - b.priced / b.walked.mean)).toFixed(1)}%`,
+      );
+      return;
+    }
+    if (I_MODE === "meanstate") {
+      // The mean path's state after each plan's chain stretches (its count, then its next-best's), the tail priced there.
+      const reference = SIX[3] as BladeburnerDriftCity;
+      for (const [label, plan] of [
+        ["Bounty Hunter first", chosen],
+        ["Raid first", rival],
+      ] as const) {
+        const policy = policyOf(plan);
+        let state = bladeburnerDriftStart(SIX, "New Tokyo") as Parameters<typeof bladeburnerDriftPath>[0];
+        let clock = 0;
+        const legs: string[] = [];
+        for (const [k, way] of policy.chain.entries()) {
+          const p = k === 0 ? plan : planAt(way.action.name, 1);
+          const work = p.work as NonNullable<(typeof p)["work"]>;
+          const cycle = (work.seconds + work.diplomacySeconds) / p.duty;
+          const growth = countGrowthPerSecond(way.action);
+          const n = bladeburnerAttemptsInCount(20 + growth * clock, growth, cycle);
+          const t = n * cycle;
+          const path = bladeburnerDriftPath(
+            state,
+            reference,
+            [{ action: way.action, chance: way.chanceRead, attempts: n }],
+            t,
+            { charisma: who.skills.charisma, moves: true },
+          );
+          state = path.state;
+          clock += t;
+          legs.push(`${way.action.name} ${n} attempts in ${(t / 60).toFixed(1)} min (p ${(path.chances[0] as number).toFixed(4)})`);
+        }
+        const there = state.cities[state.worked] as BladeburnerDriftCity;
+        const readings = input.readings.map((read) => {
+          const a = bladeburnerLevelledAction(read.type, read.name);
+          if (a === null) return read;
+          const c = driftedChance({ action: a, chance: read.chance[0] }, reference, there, state.ceiling);
+          const spent = policy.chain.some((way) => way.action.name === read.name);
+          const count = spent ? Number(process.env.I424_SPENT ?? 0.5) : read.count + countGrowthPerSecond(a) * clock;
+          return { ...read, count, chance: [c, c] as [number, number] };
+        });
+        for (const [hl, H] of [
+          ["the reading's horizon", horizonSeconds],
+          ["the horizon left", horizonSeconds - clock],
+        ] as const) {
+          const m = bladeburnerTailMix({
+            ...input,
+            readings,
+            target,
+            drift: { cities: state.cities, city: there.name, horizonSeconds: H },
+          });
+          console.log(
+            `${label}: ${legs.join(", then ")}; the tail at ${there.name} (chaos ${there.chaos.toFixed(2)}), ${hl} ${(H / 3600).toFixed(2)} h: rate ${(m.rate * 60).toFixed(4)} a min (` +
+              m.work.map((w) => `${w.name} ${w.level} p ${w.chance.toFixed(4)} ${(w.attemptsPerSecond * 3600).toFixed(2)}/h`).join(", ") +
+              ")",
+          );
+        }
+      }
+      return;
+    }
+    for (const [label, plan] of [
+      ["Bounty Hunter first", chosen],
+      ["Raid first", rival],
+    ] as const) {
+      const started = performance.now();
+      const walked = walkPlan(policyOf(plan), { ...setting, seed: 3861 });
+      const recs = walked.records;
+      const perWalk = recs.map((r) => (60 * (r.end.rank - r.start.rank)) / (r.end.clock - r.start.clock));
+      const T = recs.reduce((s, r) => s + (r.end.clock - r.start.clock), 0);
+      const R = recs.reduce((s, r) => s + (r.end.rank - r.start.rank), 0);
+      const rate = meanOf(perWalk);
+      const startClock = meanOf(recs.map((r) => r.start.clock / 60));
+      const lasts = meanOf(recs.map((r) => (r.end.clock - r.start.clock) / 60));
+      const names = [...new Set(recs.flatMap((r) => Object.keys(r.byName)))];
+      const pooled = Object.fromEntries(
+        names.map((n) => {
+          const sum = { attempts: 0, p: 0, successes: 0, rank: 0, seconds: 0, diplomacy: 0, gain: 0, loss: 0 };
+          const cities = [0, 0, 0, 0, 0, 0];
+          for (const r of recs) {
+            const b = r.byName[n];
+            if (b === undefined) continue;
+            for (const k of ["attempts", "p", "successes", "rank", "seconds", "diplomacy"] as const) sum[k] += b[k];
+            sum.gain = b.gain;
+            sum.loss = b.loss;
+            for (const i of cities.keys()) cities[i] = (cities[i] as number) + (b.cities[i] as number);
+          }
+          return [n, { ...sum, cities }];
+        }),
+      );
+      const restS = recs.reduce((s, r) => s + r.restSeconds, 0);
+      const restR = recs.reduce((s, r) => s + r.restRank, 0);
+      console.log(
+        `${label}: ${recs.length} tails; walked rate ${rate.mean.toFixed(4)} ± ${rate.error.toFixed(4)} a min (pooled ${((60 * R) / T).toFixed(4)}); starts ${startClock.mean.toFixed(1)} min, lasts ${lasts.mean.toFixed(1)} ± ${lasts.error.toFixed(1)} min; rest ${((100 * restS) / T).toFixed(2)}% of the time for ${((60 * restR) / T).toFixed(4)} a min; ${((performance.now() - started) / 1000).toFixed(1)} s`,
+      );
+      for (const n of names) {
+        const b = pooled[n] as (typeof pooled)[string];
+        const pBar = b.p / b.attempts;
+        const expected = pBar * b.gain - (1 - pBar) * b.loss;
+        console.log(
+          `  ${n}: ${((3600 * b.attempts) / T).toFixed(2)}/h, p ${pBar.toFixed(4)} (successes ${(b.successes / b.attempts).toFixed(4)}), rank an attempt ${(b.rank / b.attempts).toFixed(3)} against p·g − (1−p)·l ${expected.toFixed(3)} (g ${b.gain.toFixed(3)}, l ${b.loss.toFixed(3)}), worked ${((100 * b.seconds) / T).toFixed(2)}%, Diplomacy ${(b.diplomacy / b.attempts).toFixed(2)} s an attempt; cities ` +
+            SIX.map((c, i) => `${c.name} ${((100 * (b.cities[i] as number)) / b.attempts).toFixed(0)}%`).join(", "),
+        );
+      }
+      if (I_MODE === "convexity") {
+        // The mean path of the tail's mix from each walk's own tail start, an hour a chunk with B4's moves, its city
+        // each hour; then the same walks with each tail attempt in the mean path's city of that hour.
+        const tc = performance.now();
+        const chunk = 3600;
+        const byWalk = new Map<number, { cities: number[]; chance: Record<string, number[]> }>();
+        const reference = SIX[3] as BladeburnerDriftCity;
+        for (const r of recs.slice(0, I_RULED)) {
+          const cities: BladeburnerDriftCity[] = SIX.map((c, i) => ({
+            name: c.name,
+            population: r.start.pops[i] as number,
+            communities: r.start.comms[i] as number,
+            chaos: r.start.chaos[i] as number,
+          }));
+          let best = 0;
+          for (const i of cities.keys()) {
+            const c = cities[i] as BladeburnerDriftCity;
+            const b = cities[best] as BladeburnerDriftCity;
+            if (factorOf(c.population, c.chaos) > factorOf(b.population, b.chaos)) best = i;
+          }
+          let state = { cities, worked: best, ceiling: 50 } as Parameters<typeof bladeburnerDriftPath>[0];
+          const schedule: number[] = [];
+          const chance: Record<string, number[]> = {};
+          const hours = Math.ceil((r.end.clock - r.start.clock) / chunk) + 1;
+          for (let h = 0; h < hours; h++) {
+            schedule.push(state.worked);
+            const parts = tail.map((part) => ({
+              action: part.way.action,
+              chance: part.way.chanceRead,
+              attempts: part.perSecond * chunk,
+            }));
+            const path = bladeburnerDriftPath(state, reference, parts, chunk, { charisma: who.skills.charisma, moves: true });
+            for (const [k, part] of tail.entries()) (chance[part.way.action.name] ??= []).push(path.chances[k] as number);
+            state = path.state;
+          }
+          byWalk.set(r.walk, { cities: schedule, chance });
+        }
+        const counter = walkPlan(policyOf(plan), {
+          ...setting,
+          walks: Math.min(I_WALKS, Math.max(...recs.slice(0, I_RULED).map((r) => r.walk)) + 1),
+          seed: 3861,
+          cityOf: (walk, since) => byWalk.get(walk)?.cities[Math.floor(since / chunk)],
+        });
+        const cf = counter.records.filter((r) => byWalk.has(r.walk));
+        const base = recs.filter((r) => byWalk.has(r.walk));
+        const rateOf = (r: TailRecord) => (60 * (r.end.rank - r.start.rank)) / (r.end.clock - r.start.clock);
+        const pOf = (r: TailRecord, n: string) => {
+          const b = r.byName[n];
+          return b === undefined || b.attempts === 0 ? Number.NaN : b.p / b.attempts;
+        };
+        const dOf = (r: TailRecord, n: string) => {
+          const b = r.byName[n];
+          return b === undefined || b.attempts === 0 ? Number.NaN : b.diplomacy / b.attempts;
+        };
+        const g = (xs: number[]) => {
+          const { mean, error } = meanOf(xs.filter((x) => Number.isFinite(x)));
+          return `${mean.toFixed(4)} ± ${error.toFixed(4)}`;
+        };
+        // The mean path's own chance over each walk's tail (its hours, the last one's share).
+        const mpChance = (r: TailRecord, n: string) => {
+          const xs = byWalk.get(r.walk)?.chance[n] ?? [];
+          const T = (r.end.clock - r.start.clock) / chunk;
+          let sum = 0;
+          let w = 0;
+          for (const [h, x] of xs.entries()) {
+            const share = Math.max(0, Math.min(1, T - h));
+            sum += x * share;
+            w += share;
+          }
+          return w > 0 ? sum / w : Number.NaN;
+        };
+        console.log(
+          `  convexity, ${cf.length} walks (${((performance.now() - tc) / 1000).toFixed(1)} s): the rate B4 realised ${g(base.map(rateOf))}, in the mean path's cities ${g(cf.map(rateOf))}, the difference ${g(base.map((r, i) => rateOf(r) - rateOf(cf[i] as TailRecord)))}`,
+        );
+        for (const part of tail) {
+          const n = part.way.action.name;
+          console.log(
+            `  ${n}: p by B4 realised ${g(base.map((r) => pOf(r, n)))}, in the mean path's cities ${g(cf.map((r) => pOf(r, n)))}, the mean path's own ${g(base.map((r) => mpChance(r, n)))}; Diplomacy an attempt ${g(base.map((r) => dOf(r, n)))} against ${g(cf.map((r) => dOf(r, n)))} s`,
+          );
+        }
+        continue;
+      }
+      if (I_MODE !== "decompose") continue;
+      // The rule at each of the first I_RULED walks' states, and the terms swapped one at a time.
+      const t0 = performance.now();
+      const rows = {
+        rule: [] as number[],
+        identity: [] as number[],
+        walked: [] as number[],
+        acctWalked: [] as number[],
+        chance: [] as number[],
+        diplomacy: [] as number[],
+        mixShares: [] as number[],
+        horizon: [] as number[],
+        pricedChance: {} as Record<string, number[]>,
+        walkedChance: {} as Record<string, number[]>,
+        pricedDipl: {} as Record<string, number[]>,
+      };
+      const partsSeen = new Map<string, number>();
+      for (const [w, r] of recs.slice(0, I_RULED).entries()) {
+        const { input: at, H } = stateInput(
+          r,
+          process.env.I424_H === "left"
+            ? horizonSeconds - r.start.clock
+            : process.env.I424_H === "full"
+              ? horizonSeconds
+              : undefined,
+        );
+        const m = bladeburnerTailMix({ ...at, target: { rank: r.start.rank, target: 2500 } });
+        rows.rule.push(m.rate * 60);
+        rows.horizon.push(H / 3600);
+        const Tw = r.end.clock - r.start.clock;
+        rows.walked.push((60 * (r.end.rank - r.start.rank)) / Tw);
+        // Each part's priced figures: worked = cycle − (rise − (p·g − (1−p)·l))/r0 (the rest Field Analysis's).
+        const priced = m.work.map((part) => {
+          const a = action(part.name);
+          const g = actionRankGain(a, part.level, 1);
+          const l = actionRankLoss(a, part.level);
+          const own = part.chance * g - (1 - part.chance) * l;
+          const worked = part.cycleSeconds - (part.rise - own) / r0;
+          partsSeen.set(`${part.name} ${part.level}`, (partsSeen.get(`${part.name} ${part.level}`) ?? 0) + 1);
+          return { ...part, g, l, own, worked, dipl: worked - part.attemptSeconds };
+        });
+        const identity = priced.reduce(
+          (s, p) => s + p.attemptsPerSecond * p.own - r0 * p.attemptsPerSecond * p.worked,
+          r0,
+        );
+        rows.identity.push(identity * 60);
+        // The walk's own figures by action.
+        const byName = (n: string) => r.byName[n];
+        const acct =
+          Object.values(r.byName).reduce(
+            (s, b) => s + (b.p * b.gain - (b.attempts - b.p) * b.loss) - r0 * (b.seconds + b.diplomacy),
+            0,
+          ) /
+            Tw +
+          r0;
+        rows.acctWalked.push(acct * 60);
+        const swap = (useChance: boolean, useDipl: boolean) =>
+          priced.reduce((s, p) => {
+            const b = byName(p.name);
+            const pc = useChance && b !== undefined && b.attempts > 0 ? b.p / b.attempts : p.chance;
+            const d = useDipl && b !== undefined && b.attempts > 0 ? b.diplomacy / b.attempts : p.dipl;
+            const own = pc * p.g - (1 - pc) * p.l;
+            return s + p.attemptsPerSecond * own - r0 * p.attemptsPerSecond * (p.attemptSeconds + d);
+          }, r0) * 60;
+        rows.chance.push(swap(true, false));
+        rows.diplomacy.push(swap(false, true));
+        // The walk's own attempts a second (the reading's mix) at the state's priced chance and Diplomacy.
+        let shares = r0;
+        for (const [n, b] of Object.entries(r.byName)) {
+          const p = priced.find((each) => each.name === n);
+          if (p === undefined) continue;
+          shares += (b.attempts / Tw) * p.own - r0 * (b.attempts / Tw) * (p.attemptSeconds + p.dipl);
+        }
+        rows.mixShares.push(shares * 60);
+        for (const p of priced) {
+          (rows.pricedChance[p.name] ??= []).push(p.chance);
+          (rows.pricedDipl[p.name] ??= []).push(p.dipl);
+          const b = byName(p.name);
+          if (b !== undefined && b.attempts > 0) (rows.walkedChance[p.name] ??= []).push(b.p / b.attempts);
+        }
+        if (w === 0) {
+          console.log(
+            `  state 0: H ${(H / 3600).toFixed(1)} h, rate ${(m.rate * 60).toFixed(4)}: ` +
+              priced
+                .map(
+                  (p) =>
+                    `${p.name} ${p.level} p ${p.chance.toFixed(4)} ${(p.attemptsPerSecond * 3600).toFixed(2)}/h cycle ${p.cycleSeconds.toFixed(1)} worked ${p.worked.toFixed(1)} (Diplomacy ${p.dipl.toFixed(2)})`,
+                )
+                .join("; "),
+          );
+        }
+      }
+      const f = (xs: number[]) => {
+        const { mean, error } = meanOf(xs);
+        return `${mean.toFixed(4)} ± ${error.toFixed(4)}`;
+      };
+      const diff = (a: number[], b: number[]) => f(a.map((x, i) => x - (b[i] as number)));
+      console.log(
+        `  the rule at ${rows.rule.length} walks' own states (${((performance.now() - t0) / rows.rule.length).toFixed(0)} ms each; H ${f(rows.horizon)} h): ` +
+          `rule ${f(rows.rule)} (identity ${f(rows.identity)}); walked ${f(rows.walked)} (the walk's accounting ${f(rows.acctWalked)}); ` +
+          `walked − rule ${diff(rows.walked, rows.rule)}; the rule with the walk's chance ${f(rows.chance)} (+${diff(rows.chance, rows.rule)}), ` +
+          `with the walk's Diplomacy ${f(rows.diplomacy)} (+${diff(rows.diplomacy, rows.rule)}), with the walk's attempts a second ${f(rows.mixShares)} (+${diff(rows.mixShares, rows.rule)}); ` +
+          `the walk's accounting less walked ${diff(rows.acctWalked, rows.walked)}`,
+      );
+      for (const n of Object.keys(rows.pricedChance)) {
+        console.log(
+          `  ${n}: priced p ${f(rows.pricedChance[n] as number[])}, walked ${f(rows.walkedChance[n] ?? [])}; priced Diplomacy ${f(rows.pricedDipl[n] as number[])} s`,
+        );
+      }
+      console.log(`  parts seen: ${[...partsSeen.entries()].map(([k, v]) => `${k} ×${v}`).join(", ")}`);
+    }
+    expect(true).toBe(true);
+  }, 3_600_000);
+});
