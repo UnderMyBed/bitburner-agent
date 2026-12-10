@@ -252,7 +252,7 @@ export function grownHindcast(
     (grown.replays == null
       ? "no replays (no cities read)"
       : grown.replays.used
-        ? `its route's ${grown.replays.count} replays used (the mean path's ${hours(grown.meanPathSeconds ?? null)})`
+        ? `its route's ${grown.replays.count} replays used, ${grown.replays.replaysWithFallback} at the fallback (the mean path's ${hours(grown.meanPathSeconds ?? null)})`
         : `the mean path's: its replays declined, ${grown.replays.declined}`);
   return {
     label,

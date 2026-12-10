@@ -1197,9 +1197,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     expect(best).toBeGreaterThan(BAR_SECONDS);
     // Keeping's mean path (#428's ruling 5: its figure, keeping's replays declined).
     expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(105.8, 1);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 34.9 s on CI run 48608719217 (#428's ruling
-    // 4: the second series' B7 moved to the gate's test), so 131 s.
-  }, 131_000);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 22.8 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 34.9 s at its ruling 4 on run 48608719217), so 86 s.
+  }, 86_000);
 
   test("BN7, combat 100: keep declines (the fallback), so both sides the mean path's; the shop's route by its mean path", () => {
     const { keep, after, timing, step } = solve(7);
@@ -1224,14 +1224,14 @@ describe("the playability under the route's replays (#423): the gate's figures, 
         `install now ${((timing.installNowSeconds as number) / HOUR).toFixed(1)} h against keep ` +
         `${(timing.keepSeconds / HOUR).toFixed(1)} h: ${timing.choice}`,
     );
-    // Re-stated (#428's ruling 4): the shop's route's replays decline on all 10 series on both machines (below), so its
-    // figure is the mean path's, 177.0 h at best on Windows and 176.2 h on Linux CI, past the bar. The mean path is
-    // deterministic on each machine, so its bar is 3 × the largest Windows − Linux difference across the gate's mean-path
-    // route totals (#428's ruling 4: BN6's and BN7's keep and install now, the gate's test's print; never #406's step
-    // error, B7's margin): Windows here, Linux CI's log of run 48608719217 (cedc271). The largest is BN7's install now,
-    // 637,197.095104719 s against 634,331.8549142678 s, 2,865.2 s (0.80 h), so the bar is 8,595.7 s (2.39 h). Were every
-    // total equal to the bit, the last measured spread of `**` between the machines: BN7's best, 152.6 h on Windows
-    // against 152.9 h on Linux CI at f15647b, 0.3 h.
+    // Re-stated (#428's ruling 5): the shop's route's replays decline on all 10 series on both machines (the gate's
+    // test, below), so its figure is the mean path's, 126.1 h at best on both (453,906.58 s on Windows, 453,906.51 s on
+    // Linux CI), past the bar. The mean path is deterministic on each machine, so its bar is 3 × the largest Windows −
+    // Linux difference across the gate's mean-path route totals (#428's ruling 4: BN6's and BN7's keep and install now,
+    // the gate's test's print; never #406's step error, B7's margin): Windows here, Linux CI's log of run 48626659600
+    // (0ed0ddd). The largest is BN7's install now, 0.0646 s (the other three within 3e-10 s), so the bar is 0.194 s.
+    // Were every total equal to the bit, the last measured spread of `**` between the machines: BN7's best, 152.6 h on
+    // Windows against 152.9 h on Linux CI at f15647b, 0.3 h.
     const bestBN7 = timing.rebuildSeconds + (after.meanPathSeconds as number);
     console.log(
       `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h (${bestBN7} s); the step's error ${(step / HOUR).toFixed(2)} h`,
@@ -1243,10 +1243,10 @@ describe("the playability under the route's replays (#423): the gate's figures, 
       "7 best": 453906.5785769936,
     };
     const linux = {
-      "6 keep": 380862.8570356956,
-      "6 best": 265244.0788854035,
-      "7 keep": 803566.5318257299,
-      "7 best": 453906.5785769936,
+      "6 keep": 380862.85703569563,
+      "6 best": 265244.0788854038,
+      "7 keep": 803566.5318257298,
+      "7 best": 453906.51395739353,
     };
     const spread = Math.max(
       ...(Object.keys(windows) as (keyof typeof windows)[]).map((key) => Math.abs(windows[key] - linux[key])),
@@ -1254,9 +1254,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     const bar = spread > 0 ? 3 * spread : 0.3 * HOUR;
     expect(Math.abs(bestBN7 - windows["7 best"])).toBeLessThanOrEqual(bar);
     expect(timing.rebuildSeconds + (after.meanPathSeconds as number)).toBeGreaterThan(BAR_SECONDS);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 40.3 s on CI run 48608719217 (#428's ruling
-    // 4's mean path, 33.9 s before it on run 43768474882), so 151 s.
-  }, 151_000);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 32.8 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 40.3 s at its ruling 4 on run 48608719217), so 123 s.
+  }, 123_000);
 
   test("a route on another seed series (#428's ruling 5): the estimate's own figures there, its ratio overrides kept", () => {
     // BN6's shop route at a ratio range of ×1/1.05 to ×1.05 (so some steps fall back) on the default series, then on the
@@ -1295,15 +1295,15 @@ describe("the playability under the route's replays (#423): the gate's figures, 
       secondsError: there.secondsError,
       replays: there.replays,
     });
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): PENDING CI.
-  }, 120_000);
-  test("the gate on 10 seed series (#423's rulings 8, 10 and 11; #428's rulings 2 and 5): B7 installs on all; BN7's keep declines on all", () => {
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 6.1 s on CI run 48626659600, so 23 s.
+  }, 23_000);
+  test("the gate on 10 seed series (#423's rulings 8, 10 and 11; #428's rulings 2 and 5): B7 installs on all; BN7's two decline on all", () => {
     // Each route's mean path once, its timeline replayed on the seed series of a refresh at the suites' epoch and the 9
     // after it. A count (n/10) is asserted only where it holds on all 10 on both machines and no series on either sits
-    // within one fallback of the bound (#428's ruling 5: one fallback the count's own resolution): BN7's keep, 0/10.
-    // The others are printed with the series near the bound: BN6's best passes on all 10 on both machines, BN6's keep
-    // and BN7's best decline on all 10, each with series within one of the bound (the climb ratios were measured against
-    // #427's mean path).
+    // within one fallback of the bound (#428's ruling 5: one fallback the count's own resolution): BN7's keep and best,
+    // 0/10 each. The others are printed with the series near the bound: BN6's best passes on all 10 on both machines
+    // (series 3, 5, 7, 8 and 10 at 1, series 9 at 2), BN6's keep declines on all 10 (series 5 and 10 at 3; the climb
+    // ratios were measured against #427's mean path).
     //
     // B7's install verdict on each of the 10 series from these routes (#428's ruling 4): asserted the same on all 10 (a
     // verdict differing across series is a stop condition); its method and the fallbacks printed, not asserted.
@@ -1384,11 +1384,13 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     // B7 installs on every series, both BitNodes, on both machines.
     expect(choices.get(6)).toEqual(Array(10).fill("install"));
     expect(choices.get(7)).toEqual(Array(10).fill("install"));
-    // BN7's keep: at least 80 of 200 at the fallback on every series on Windows (PENDING Linux), far from the bound 2.
+    // BN7's two decline on every series on both machines, far from the bound 2: keep's at 80 to 105 of 200 at the
+    // fallback, the shop's at 6 to 13 (Windows) and 7 to 13 (Linux CI, run 48626659600).
     expect(passes.get("7 keep")).toBe(0);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 128.3 s on CI run 48608719217 (#428's ruling
-    // 4: B7 on each series, its eighth-step routes added; 89.0 s before it on run 43768474882), so 481 s.
-  }, 481_000);
+    expect(passes.get("7 best")).toBe(0);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 71.1 s on CI run 48626659600 (#428's ruling
+    // 5's hold; 128.3 s at its ruling 4 on run 48608719217), so 267 s.
+  }, 267_000);
 });
 
 /** `BLACK_OPS_GROWN_REFRESH_MS` (the brain's 10-minute refresh, ./bladeburner-route.ts): the seed series' spacing. */
