@@ -1058,9 +1058,10 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
 
   test("the same figures after other solves (#420's ruling 3): no state carried between them", () => {
     // The CI case as the test above solved it, then BN7 at combat 300 (its own drift paths and solves, kept in core's
-    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 116.1 h as is and 78.3 h
-    // installing by the mean path (#428; 155.5 h and 113.6 h before it, #423 below, on d4fc1e5 too); the 152.4 h and 115.6 h #418 stated were measured before its round 4 (moved Raid an
-    // attempt at a time in the rule and in the grown estimate), not another order's.
+    // caches), then the CI case again: to the bit. Alone and in this whole file it gave 106.4 h as is and 69.4 h
+    // installing by the replays (#428's ruling 3; 116.1 h and 78.3 h by the mean path at its ruling 2, 155.5 h and
+    // 113.6 h before it, #423 below, on d4fc1e5 too); the 152.4 h and 115.6 h #418 stated were measured before its
+    // round 4 (moved Raid an attempt at a time in the rule and in the grown estimate), not another order's.
     const caseOf = (bitNode: number, combat: number) => {
       const { combat: figures, input: read, at } = startAt(combat);
       const input = {
@@ -1081,8 +1082,8 @@ describe("the playability with the cities' drift (#418): the estimate carrying t
     const first = solved.get("6 100") ?? caseOf(6, 100);
     caseOf(7, 300);
     expect(caseOf(6, 100)).toEqual(first);
-    // Since #428 (its ruling 2): keeping's replays are unstable across seed series (5 of 10 pass, below), so which
-    // method B7 takes on the default series isn't asserted; it installs by either (the BN6 case below).
+    // Keeping's replays are unstable across seed series (6 of 10 pass, below; #428's ruling 3): B7 installs by either
+    // method (the BN6 case below: by the replays on the default series, by the mean paths on the second).
     expect(first.choice).toBe("install");
     // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 28.1 s on CI run 43768474882, so 106 s.
   }, 106_000);
@@ -1211,8 +1212,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     expect(best).toBeGreaterThan(BAR_SECONDS);
     // Keeping's mean path (#428's ruling 3: its figure, keeping's replays unstable across seed series).
     expect((keep.meanPathSeconds as number) / HOUR).toBeCloseTo(115.4, 1);
-    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 33.9 s on CI run 43768474882, so 128 s.
-  }, 128_000);
+    // Its fastest CI time × 3.743 (#418's ruling 6; #423's review row 5): 55.4 s on CI run 48591480774 (the second
+    // series' B7 added, #431's round 3), so 208 s.
+  }, 208_000);
 
   test("BN7, combat 100: keep declines (the fallback), so both sides the mean path's; the shop's route by its mean path", () => {
     const { keep, after, timing, step } = solve(7);
@@ -1242,7 +1244,7 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     // drift along the route), within the step's error (#406's, the mean path's own, printed).
     const bestBN7 = timing.rebuildSeconds + (after.meanPathSeconds as number);
     console.log(
-      `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h; the step's error ${(step / HOUR).toFixed(2)} h`,
+      `BN7's best by its mean path: ${(bestBN7 / HOUR).toFixed(4)} h (${bestBN7} s); the step's error ${(step / HOUR).toFixed(2)} h`,
     );
     expect(Math.abs(bestBN7 - 150.9 * HOUR)).toBeLessThanOrEqual(step);
     expect(timing.rebuildSeconds + (after.meanPathSeconds as number)).toBeGreaterThan(BAR_SECONDS);
@@ -1252,9 +1254,9 @@ describe("the playability under the route's replays (#423): the gate's figures, 
   test("the gate on 10 seed series (#423's rulings 8, 10 and 11; #428's ruling 2): BN6's best passes on all, BN7's two on none", () => {
     // Each route's mean path once, its timeline replayed on the seed series of a refresh at the suites' epoch and the 9
     // after it. Asserted only where the verdict holds on all 10 (here and on CI): BN6's best passes, BN7's keep and best
-    // decline. BN6's keep passes on 5 of the 10, the same 5 on Windows and Linux CI (#428: the climb ratios were measured
-    // against #427's mean path, which priced Raid where it can't run), so it is said, not asserted: "unstable across seed
-    // series", its figure the mean path's.
+    // decline. BN6's keep passes on 6 of the 10, the same 6 on Windows and Linux CI (#428's ruling 3: the climb ratios
+    // were measured against #427's mean path, which priced Raid where it can't run), so it is said, not asserted:
+    // "unstable across seed series", its figure the mean path's.
     const rows: string[] = [];
     const passes = new Map<string, number>();
     for (const bitNode of [6, 7]) {
@@ -1285,6 +1287,8 @@ describe("the playability under the route's replays (#423): the gate's figures, 
     console.log(
       `the gate on 10 seed series (a climb step's ratio within ×${BLADEBURNER_REPLAY_LEAST_RATIO} to ×${BLADEBURNER_REPLAY_MOST_RATIO}):\n${rows.join("\n")}`,
     );
+    // BN6's best: at most 1 of 200 at the fallback on any series (the 1st, 8th and 10th, on both machines), the bound 2
+    // (1%): one more on any series still passes, two more on one of those three flips this verdict (#431's review row 5).
     expect(passes.get("6 best")).toBe(10);
     expect(passes.get("7 keep")).toBe(0);
     expect(passes.get("7 best")).toBe(0);
