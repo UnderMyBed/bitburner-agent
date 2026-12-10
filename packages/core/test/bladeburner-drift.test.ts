@@ -924,7 +924,7 @@ describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, 
     expect(named(rule.state, "New Tokyo").population).toBeCloseTo(2e9 * 0.9925, 0);
   });
 
-  test("a community's chance carried as a distribution: Raid's effects by P(at least one), its attempts with none skipped", () => {
+  test("a community's chance carried as a distribution: Raid's effects by P(at least one), with none anywhere skipped", () => {
     // Aevum the only city with any, P(some) 0.5: Raid there, its population's fall over half an attempt.
     const cities = CITIES.map((city) =>
       city.name === "Aevum"
@@ -938,17 +938,74 @@ describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, 
     const p = 0.2 * (1.2e9 / 2e9) ** 0.7;
     const each = 0.99 * p + 0.9925 * (1 - p);
     expect(named(path.state, "Aevum").population / (1.2e9 * each ** 0.5) - 1).toBeCloseTo(0, 12);
-    // With a community for sure elsewhere (Volhaven, less factor than Aevum's half), Raid runs whatever Aevum has (B4
-    // takes it to Volhaven where Aevum has none): every attempt's effects in Aevum, at its chance there × P(some).
-    const elsewhere = cities.map((city) =>
-      city.name === "Volhaven" ? { ...city, population: 0.3e9, communities: 60 } : { ...city },
+  });
+
+  test("Raid's city unsure of a community, another sure (#428's ruling 4): the rest down B4's order, each in its own city", () => {
+    // Aevum Raid's city (its factor × P(some) 0.5 the most), Volhaven sure of some at less: half of Raid's attempts in
+    // Aevum where it has one, the other half (Aevum with none: Raid unavailable there, B4 moves it) in Volhaven, each at
+    // its own chance there; none lost, none counted as Aevum's failures.
+    const cities = CITIES.map((city) =>
+      city.name === "Aevum"
+        ? { ...city, communities: 0.5, communitiesMix: { low: 0, probs: [0.5, 0.5] } }
+        : city.name === "Volhaven"
+          ? { ...city, population: 0.3e9, communities: 60 }
+          : { ...city, communities: 0 },
     );
-    const somewhere = startOf(elsewhere);
-    const both = bladeburnerDriftPath(somewhere, reference, mix, 0, played);
-    expect(both.state.raidWorked).toBe(0);
-    const half = 0.99 * (0.5 * p) + 0.9925 * (1 - 0.5 * p);
-    expect(named(both.state, "Aevum").population / (1.2e9 * half) - 1).toBeCloseTo(0, 12);
-    expect(named(both.state, "Volhaven")).toEqual(named(somewhere, "Volhaven"));
+    const start = startOf(cities);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const path = bladeburnerDriftPath(start, reference, mix, 0, played);
+    expect(path.state.raidWorked).toBe(0);
+    const p = 0.2 * (1.2e9 / 2e9) ** 0.7;
+    const q = 0.2 * (0.3e9 / 2e9) ** 0.7;
+    const scale = (chance: number) => 0.99 * chance + 0.9925 * (1 - chance);
+    expect(named(path.state, "Aevum").population / (1.2e9 * scale(p) ** 0.5) - 1).toBeCloseTo(0, 12);
+    expect(named(path.state, "Volhaven").population / (0.3e9 * scale(q) ** 0.5) - 1).toBeCloseTo(0, 12);
+    expect(named(path.state, "Volhaven").communities).toBeCloseTo(60 - 0.5 * q, 12);
+    // Its successes: Aevum's communities taken where it has one (a Poisson's draws at p on its one), and Volhaven's half.
+    expect(path.chances[0]).toBeCloseTo(0.5 * -Math.expm1(-p) + 0.5 * q, 12);
+    // The cities Raid never reached as they were.
+    for (const name of ["Chongqing", "Sector-12", "Ishima"]) {
+      expect(named(path.state, name), name).toEqual(named(start, name));
+    }
+    // Volhaven's chaos past Diplomacy's hold (50): its chance at the hold, as every chance on the path.
+    const chaotic = cities.map((city) => (city.name === "Volhaven" ? { ...city, chaos: 200 } : city));
+    const own = bladeburnerDriftPath(startOf(chaotic), reference, mix, 0, played);
+    const held = 0.2 * (cityChanceFactor({ population: 0.3e9, chaos: 50 }) / cityChanceFactor(reference));
+    expect(named(own.state, "Volhaven").population / (0.3e9 * scale(held) ** 0.5) - 1).toBeCloseTo(0, 12);
+    expect(own.chances[0]).toBeCloseTo(0.5 * -Math.expm1(-p) + 0.5 * held, 12);
+  });
+
+  test("the rest cascades down B4's order past every city tried (#428's ruling 4): three cities, two unsure", () => {
+    // B4's order by factor × P(some): Aevum (1.2^0.7 × 0.5), Sector-12 (0.9^0.7 × 0.5), Volhaven (0.3^0.7 × 1). Half of
+    // Raid's attempts in Aevum, a quarter in Sector-12 (Aevum with none, Sector-12 with one), the last quarter in
+    // Volhaven; past Sector-12 the next is Volhaven, not Aevum again (tried).
+    const unsure = { communities: 0.5, communitiesMix: { low: 0, probs: [0.5, 0.5] } };
+    const cities = CITIES.map((city) =>
+      city.name === "Aevum"
+        ? { ...city, ...unsure }
+        : city.name === "Sector-12"
+          ? { ...city, population: 0.9e9, ...unsure }
+          : city.name === "Volhaven"
+            ? { ...city, population: 0.3e9, communities: 60 }
+            : { ...city, communities: 0 },
+    );
+    const start = startOf(cities);
+    const reference = start.cities[start.worked] as BladeburnerDriftCity;
+    const path = bladeburnerDriftPath(start, reference, mix, 0, played);
+    const scale = (chance: number) => 0.99 * chance + 0.9925 * (1 - chance);
+    const p = 0.2 * (1.2e9 / 2e9) ** 0.7;
+    const s = 0.2 * (0.9e9 / 2e9) ** 0.7;
+    const q = 0.2 * (0.3e9 / 2e9) ** 0.7;
+    expect(named(path.state, "Aevum").population / (1.2e9 * scale(p) ** 0.5) - 1).toBeCloseTo(0, 12);
+    expect(named(path.state, "Sector-12").population / (0.9e9 * scale(s) ** 0.25) - 1).toBeCloseTo(0, 12);
+    expect(named(path.state, "Volhaven").population / (0.3e9 * scale(q) ** 0.25) - 1).toBeCloseTo(0, 12);
+    expect(path.chances[0]).toBeCloseTo(0.5 * -Math.expm1(-p) + 0.5 * -Math.expm1(-0.5 * s) + 0.25 * q, 12);
+    // Raid's city chosen before the first chunk (B4's): from Volhaven, sure of one, to Aevum, the most factor × P(some).
+    const fromVolhaven = bladeburnerDriftStart(cities, "Volhaven") as NonNullable<
+      ReturnType<typeof bladeburnerDriftStart>
+    >;
+    const moved = bladeburnerDriftPath(fromVolhaven, reference, mix, 0, played);
+    expect(named(moved.state, "Aevum").population / (1.2e9 * scale(p) ** 0.5) - 1).toBeCloseTo(0, 12);
   });
 
   test("a single action: its path main's to the bit, played or not (the live rule's paths unchanged)", () => {

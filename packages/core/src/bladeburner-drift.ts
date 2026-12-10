@@ -278,19 +278,6 @@ function communitiesFactor(city: BladeburnerDriftCity): number {
 }
 
 /**
- * P(a community somewhere): the share of a played path's Raid attempts that run (#428's ruling 3). The game's Raid is
- * unavailable in a city with none (`data/Operations.ts:147-150`) and B4 forecasts Raid only where there's one
- * (`bladeburner-cities.ts:239`), so it runs while any city has one: 1 − Π(1 − P(some)) over the six, each city's by
- * `communitiesFactor` (`bladeburnerRaidHasCommunity` where its count is a mean, the path's distribution where carried,
- * the six's apart as the path carries them). 1 or 0 with every count a mean; 0 with none anywhere.
- */
-function raidRuns(cities: readonly BladeburnerDriftCity[]): number {
-  let none = 1;
-  for (const city of cities) none *= 1 - communitiesFactor(city);
-  return 1 - none;
-}
-
-/**
  * `successes` (a Poisson's mean: each attempt's success its own draw, a chunk's few at small chances) of Raid taking a
  * community each, none taken at 0 (its chance 0 there); the communities taken, on average. Far from 0 (8 standard
  * deviations of the draws over 1) with no distribution yet, the mean's, exact there.
@@ -635,11 +622,11 @@ export function bladeburnerDriftPath(
     moves: boolean;
     /**
      * The grown estimate's path, as the brain plays it (#428's ruling 3): a mix's Raid in its own city from before the
-     * first chunk, carried across steps (`raidWorked`); Raid's attempts, and so its effects, by P(a community
-     * somewhere) (`raidRuns`), none with none anywhere (the game's Raid unavailable then, `data/Operations.ts:147-150`;
-     * the replays skip it, `bladeburner-replays.ts:389-393`). Absent (the rule's `driftCurve`, so the live rule
-     * unchanged), main's path. A path of one action is the same either way while some city has one for sure (core's
-     * test).
+     * first chunk, carried across steps (`raidWorked`); Raid's attempts where it has a community, the rest down B4's
+     * order to the cities that have, each share's effects in its own city, none with none anywhere (`raidPlayed`; the
+     * game's Raid unavailable then, `data/Operations.ts:147-150`; the replays skip it, `bladeburner-replays.ts:389-393`).
+     * Absent (the rule's `driftCurve`, so the live rule unchanged), main's path. A path of one action is the same either
+     * way while its city has a community for sure (core's test).
      */
     played?: boolean;
     /**
@@ -692,21 +679,21 @@ export function bladeburnerDriftPath(
       const at = workedBy(part);
       const city = cities[at] as BladeburnerDriftCity;
       const raid = part.action.name === "Raid";
-      // `played`: Raid's attempts only while it can run somewhere (`raidRuns`); none with no community anywhere, so
-      // none of its effects. Those that run at their chance given that (the drifted one over it: P(some) there over
-      // P(some) anywhere). 1 with some for sure: main's figures to the bit (x × 1 and x / 1 are x).
-      const runs = played && raid ? raidRuns(cities) : 1;
-      if (!(runs > 0)) continue;
-      // Each chance at the chaos held (Diplomacy keeps it at the ceiling between the readings; its time at the end).
-      const before = driftedChance(part, reference, city, start.ceiling);
-      const drift = bladeburnerAttemptDrift(part.action, Math.min(1, before / runs), city.communities);
-      const thereBefore = raid ? chanceThere(part, reference, city, start.ceiling) : 0;
-      applyAttempts(cities, at, drift, attempts * runs, { ceiling: start.ceiling, takesCommunities: raid });
-      const now = cities[at] as BladeburnerDriftCity;
       // The chunk's attempts each drawn at the chance before it: Σ over j < a of p(j), exact where p is linear in j
       // (the trapezoid and half its fall); one attempt or less, the chance before it.
       const linear = (from: number, to: number) =>
         attempts >= 1 ? (attempts * (from + to)) / 2 + (from - to) / 2 : attempts * from;
+      if (played && raid) {
+        successes[index] =
+          (successes[index] as number) + raidPlayed(cities, at, part, reference, attempts, linear, start);
+        continue;
+      }
+      // Each chance at the chaos held (Diplomacy keeps it at the ceiling between the readings; its time at the end).
+      const before = driftedChance(part, reference, city, start.ceiling);
+      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
+      const thereBefore = raid ? chanceThere(part, reference, city, start.ceiling) : 0;
+      applyAttempts(cities, at, drift, attempts, { ceiling: start.ceiling, takesCommunities: raid });
+      const now = cities[at] as BladeburnerDriftCity;
       // Raid's successes take communities, each where there's some (#418's review): its successes the communities taken,
       // each attempt's success a Poisson's draw at its chance there, none at 0.
       const drawn = raid
@@ -832,23 +819,25 @@ function applyAttempts(
  * ceiling, Diplomacy's to take it there (B4 would move on Raid's jump of chaos and come back, at a reading's
  * resolution; the chaos is Diplomacy's to take off either way, the decay's 0.0001 a second its only other way down),
  * so the path doesn't hang on its chunks; the current one on a tie. With `raid`, of those with communities (B4's "the
- * most with Raid there"), the current one where none has.
+ * most with Raid there"), the current one where none has. `excluded` (#428's ruling 4: B4's order past the cities
+ * tried): those never chosen, the current one among them never kept; the current one returned where none is left.
  */
 export function bladeburnerMostFactorCity(
   cities: readonly BladeburnerDriftCity[],
   current: number,
   raid: boolean,
   ceiling: number,
+  excluded?: ReadonlySet<number>,
 ): number {
   const worked = cities[current] as BladeburnerDriftCity;
   const kept =
-    raid && !(communitiesFactor(worked) > 0)
+    excluded?.has(current) || (raid && !(communitiesFactor(worked) > 0))
       ? -1
       : cityChanceFactor(worked, ceiling) * (raid ? communitiesFactor(worked) : 1);
   let best = current;
   let most = kept;
   for (const [i, city] of cities.entries()) {
-    if (i === current || (raid && !(communitiesFactor(city) > 0))) continue;
+    if (i === current || excluded?.has(i) || (raid && !(communitiesFactor(city) > 0))) continue;
     const factor = cityChanceFactor(city) * (raid ? communitiesFactor(city) : 1);
     if (factor > most) {
       best = i;
@@ -858,6 +847,50 @@ export function bladeburnerMostFactorCity(
   return best;
 }
 
+/**
+ * A played path's Raid attempts in a chunk (#428's rulings 3 and 4), as B4 and the game send them: P(some) of them in
+ * `first` (Raid's city, B4's with Raid there), where it has a community; the rest, where it has none, to the next city
+ * in B4's order (`bladeburnerMostFactorCity` with Raid, the cities tried excluded) where that one has some, and so on
+ * down the order (each city's P(some) by `communitiesFactor`, the six's apart as the path carries them). Each share's
+ * effects in its own city at its own chance there (`chanceThere`, a community there given), its successes the
+ * communities taken there (`takeCommunities`: none taken at 0, so the share's own P(some)). What's left past the last
+ * city with some is skipped: the game's Raid unavailable with none anywhere (`data/Operations.ts:147-150`; the replays
+ * skip it, `bladeburner-replays.ts:389-393`). With `first` sure of some, all there: main's figures to the bit (its
+ * chance there the drifted one, ×1). Each chance at Diplomacy's hold, as every chance on the path (its chaos past it
+ * Diplomacy's to take off where B4 moves there, `applyAttempts`); the cities Raid falls past aren't the events' worked
+ * ones. (At their chaos as it is instead, measured on #431: the step's error ×4 on BN6, not adopted.)
+ */
+function raidPlayed(
+  cities: BladeburnerDriftCity[],
+  first: number,
+  part: BladeburnerDriftPart,
+  reference: Pick<BladeburnerDriftCity, "population" | "chaos" | "chaosMix">,
+  attempts: number,
+  linear: (from: number, to: number) => number,
+  { ceiling }: { ceiling: number },
+): number {
+  let left = 1;
+  let at = first;
+  let drawn = 0;
+  const tried = new Set<number>();
+  for (;;) {
+    tried.add(at);
+    const city = cities[at] as BladeburnerDriftCity;
+    const some = communitiesFactor(city);
+    if (some > 0) {
+      const before = chanceThere(part, reference, city, ceiling);
+      const drift = bladeburnerAttemptDrift(part.action, before, city.communities);
+      applyAttempts(cities, at, drift, attempts * left * some, { ceiling, takesCommunities: true });
+      const now = cities[at] as BladeburnerDriftCity;
+      drawn += takeCommunities(now, left * linear(before, chanceThere(part, reference, now, ceiling)));
+      left *= 1 - some;
+    }
+    if (!(left > 0)) return drawn;
+    const next = bladeburnerMostFactorCity(cities, at, true, ceiling, tried);
+    if (tried.has(next)) return drawn;
+    at = next;
+  }
+}
 /**
  * The drift's start from the cities read (#418): their populations (since #420 each city's measured true population,
  * core's `bladeburnerMeasuredCities`, as B4's are: the walk's and the grown estimate's B4 then picks by each city's own
