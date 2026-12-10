@@ -635,11 +635,11 @@ export function bladeburnerDriftPath(
     moves: boolean;
     /**
      * The grown estimate's path, as the brain plays it (#428's ruling 3): a mix's Raid in its own city from before the
-     * first chunk, carried across steps (`raidWorked`); Raid's attempts, and so its effects, by P(at least one
-     * community) there (`communitiesFactor`, the path's communities fractional), none with none (the game's Raid
-     * unavailable then, `data/Operations.ts:147-150`; the replays skip it, `bladeburner-replays.ts:389-393`). Absent
-     * (the rule's `driftCurve`, so the live rule unchanged), main's path. A path of one action is the same either way
-     * while Raid's city has some for sure (core's test).
+     * first chunk, carried across steps (`raidWorked`); Raid's attempts, and so its effects, by P(a community
+     * somewhere) (`raidRuns`), none with none anywhere (the game's Raid unavailable then, `data/Operations.ts:147-150`;
+     * the replays skip it, `bladeburner-replays.ts:389-393`). Absent (the rule's `driftCurve`, so the live rule
+     * unchanged), main's path. A path of one action is the same either way while some city has one for sure (core's
+     * test).
      */
     played?: boolean;
     /**
