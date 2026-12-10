@@ -1,8 +1,8 @@
 // #424's research instrument (its rulings 1 to 3; #434 picks it up). Not run by CI: stored as .txt so no gate (vitest,
 // tsc's coverage check, biome) picks it up. To run: copy to packages/core/test/zz424-instrument.test.ts on branch
 // chain-state (af26772's bladeburnerTailRateAfter), set I424_MODE (decompose, convexity, meanstate, three, gap, diag),
-// I424_WALKS (1200) and I424_H for decompose, and run vitest on that file with --silent=false. diag1.txt and diag2.txt
-// beside it are the diag mode's output (ruling 3's diagnosis). Delete the copy afterwards.
+// I424_WALKS (1200) and I424_H for decompose, and run vitest on that file with --silent=false. diag1.txt, diag2.txt and diag3.txt
+// beside it are the diag mode's output (ruling 3's diagnosis; diag3 #433's review: the threshold shares). Delete the copy afterwards.
 // #424 research instrument (not in the tree): check 3's tail decomposed.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
@@ -752,6 +752,18 @@ describe("#424 instrument", () => {
           picks[best] = (picks[best] as number) + 1;
         }
         const wWorked = b4(wCities);
+        {
+          const nt = recs.map((r) => r.start.chaos[3] as number);
+          const over = nt.filter((c) => c > 50);
+          const sorted = [...nt].sort((x, y) => x - y);
+          const q = (p: number) => sorted[Math.min(n - 1, Math.floor(p * n))] as number;
+          const sd = Math.sqrt(((over.length / n) * (1 - over.length / n)) / n);
+          console.log(
+            `diag ${label}: New Tokyo's chaos at the tail's start over 50 in ${over.length} of ${n} walks (${((100 * over.length) / n).toFixed(1)}% ± ${(100 * sd).toFixed(1)}%); at most 50 in ${n - over.length}; quantiles 10/25/50/75/90% ${[0.1, 0.25, 0.5, 0.75, 0.9].map((p) => q(p).toFixed(2)).join(", ")}; the mean over 50 ${(over.reduce((a2, c) => a2 + c, 0) / Math.max(1, over.length)).toFixed(2)}`,
+          );
+          const ntF = (c: number) => cityChanceFactor({ population: 1, chaos: c });
+          console.log(`diag ${label}: chaos factor at 51.65 ${ntF(51.65).toFixed(4)}, at 50 ${ntF(50).toFixed(4)}`);
+        }
         const wCounts = (name: string, a: BladeburnerLevelledAction) => {
           const tracked = recs.every((r) => r.start.counts[name] !== undefined);
           const read = input.readings.find((r) => r.name === name) as (typeof input.readings)[number];
@@ -795,6 +807,14 @@ describe("#424 instrument", () => {
           population: tailThere(swap("population"), mpWorked, 50, spent, meanCounts),
           communities: tailThere(swap("communities"), mpWorked, 50, spent, meanCounts),
           worked: tailThere(F, wWorked, 50, spent, meanCounts),
+          // The worked-city swap re-based at the ceiling the tail's own path starts from there (#433's review, row 11).
+          workedConsistent: tailThere(
+            F,
+            wWorked,
+            Math.max(50, (F.find((c) => c.name === wWorked) as BladeburnerDriftCity).chaos),
+            spent,
+            meanCounts,
+          ),
           counts: tailThere(F, mpWorked, 50, spent, wCounts),
           horizon: tailThere(F, mpWorked, 50, wClock, meanCounts),
         };
