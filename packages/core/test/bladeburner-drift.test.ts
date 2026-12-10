@@ -918,8 +918,8 @@ describe("a mix's Raid in its own city (#428): the grown estimate's mixed path, 
     const raid = [mix[0] as (typeof mix)[number]];
     const raidAlone = bladeburnerDriftPath(start, reference, raid, 0, played);
     expect(raidAlone.state.cities).toEqual(start.cities);
-    // The rule's paths (not played) keep main's figures (#428: the live rule's `driftCurve` unchanged in this PR, #424's
-    // to take up): Raid's failure's population there still.
+    // The rule's paths (not played) keep main's figures (#428: the live rule's `driftCurve` unchanged in this PR; #424
+    // measured its gap absent at check 3's states, `docs/architecture.md` §11): Raid's failure's population there still.
     const rule = bladeburnerDriftPath(start, reference, raid, 0, { charisma: 50, moves: true });
     expect(named(rule.state, "New Tokyo").population).toBeCloseTo(2e9 * 0.9925, 0);
   });
@@ -1298,7 +1298,7 @@ describe("the rule's figures (#418): the attempts' bound, the city's drift, the 
   test("the chain by hand: the plan's count, its next-best's (`toTarget.next`) at its count read, then the tail", () => {
     // Check 3's reading: Raid first, then Bounty Hunter's count, then the tail. Bounty Hunter's count is the 20 read: its
     // regrowth over Raid's stretch is left out (#421's ruling 4: ruling 1's regrowth moved to #424, its cost three
-    // times the brain's update for a gain inside check 3's resolution).
+    // times the brain's update for a gain inside check 3's resolution; never built there, now #434's).
     const input = readAt(who);
     const target = { rank: 150, target: 2500 };
     const drift = { cities: SIX, city: "New Tokyo" };
@@ -2119,7 +2119,7 @@ describe("the rule's order under walks of the game's draws (#418's ruling 2, che
     console.log(
       `check 3 (#421's ruling 6): ${verdict.kind}; the walks' gap ${minutes(gap)} min (3× its error ` +
         `${minutes(3 * error)}); the rule's loss ${minutes(verdict.loss)} min against the pin ` +
-        `${minutes(verdict.pin)} min (the known ${minutes(CHECK_THREE_KNOWN_LOSS)} and 3 errors; #424)`,
+        `${minutes(verdict.pin)} min (the known ${minutes(CHECK_THREE_KNOWN_LOSS)} and 3 errors; measured by #424, open in #434)`,
     );
     expect(verdict.pass, verdict.kind).toBe(true);
   });
@@ -2144,9 +2144,9 @@ interface CheckThreePick {
  * The chain's known loss at check 3's reading (#421's ruling 6): measured at e416bfc (this test, 1,200 walks a plan,
  * seed 3861), the walks, following the rule's own chain, put Raid first 50.7 min ahead of the rule's Bounty Hunter
  * first (4,755.6 ± 17.6 against 4,806.3 ± 17.9 min, its gap's error 6.0), both priced 5,470.8. #424 closed it by
- * measurement (its ruling 3; `docs/architecture.md` §11): the stamina reserve moves neither plan's bias (step 1, the
- * error of the difference 69.9 min), and the tail priced at the state the mean path leaves after the stretches inverts
- * the order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
+ * measurement (its ruling 3; `docs/architecture.md` §11): the stamina reserve moves both plans' biases alike, not their
+ * difference (step 1, the error of the difference 70.0 min), and the tail priced at the state the mean path leaves
+ * after the stretches inverts the tails' order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
  * realisation by realisation. The fix needs the six cities' spread, not a mean: #421's term 1, #434. Until then this
  * pin stands.
  */
@@ -2185,7 +2185,7 @@ function checkThreeVerdict({
   const pass = loss <= pin;
   return {
     pass,
-    kind: pass ? "the known loss pinned (#424's)" : "the rule's loss past the known loss's pin",
+    kind: pass ? "the known loss pinned (#424's, open in #434)" : "the rule's loss past the known loss's pin",
     loss,
     pin,
   };
