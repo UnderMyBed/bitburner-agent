@@ -67,6 +67,7 @@ import {
   NO_BLADEBURNER_SKILLS,
   planBladeburnerSkills,
 } from "./bladeburner-skills.ts";
+import { type BladeburnerSpreadLeg, type BladeburnerSpreadPart, bladeburnerSpreadTail } from "./bladeburner-spread.ts";
 import {
   BLADEBURNER_TARGET_CELLS,
   type BladeburnerRankSource,
@@ -955,7 +956,10 @@ function fluidSeconds(input: BladeburnerActionInput, { rank, target }: { rank: n
       if (candidate.step === null || candidate.name === fastest.name || !((means[i] as number) < tailOnly)) continue;
       if (second < 0 || (means[i] as number) < (means[second] as number)) second = i;
     }
-    return second < 0 ? { ...own, tailRate } : { ...own, next: nextOf(second) };
+    // The next-best's count regrown over the plan's own (#421's ruling 1, #434: `regrownNext`), as the rule's chain.
+    return second < 0
+      ? { ...own, tailRate }
+      : { ...own, next: regrownNext(nextOf(second), candidates[second] as PlanCandidate, own) };
   };
   const boundOf = (sequence: BladeburnerRankStep) => {
     let most = Math.max(0, tailRate);
@@ -1040,8 +1044,8 @@ function driftedSolve(
   prune: boolean,
 ): BladeburnerActionPlan[] {
   const solve = (priced: BladeburnerActionInput) => {
-    const { candidates, supply } = planCandidates(priced);
-    return fastestToTarget(candidates, supply, target, prune);
+    const { candidates, supply, spread } = planCandidates(priced);
+    return fastestToTarget(candidates, supply, target, prune, spread);
   };
   const { drift } = input;
   if (drift === undefined) return solve(input);
@@ -1165,12 +1169,46 @@ interface PlanCandidate {
   plan: BladeburnerActionPlan;
   step: BladeburnerRankStep | null;
   name: string | null;
+  /** Its action's count read and its mean regrowth a second (0 resting alone): a next-best's count regrown (#421). */
+  count: number;
+  growth: number;
   /**
    * The seconds its first attempt saves on its own time (#421's ruling 3): the action under way's, its seconds less
    * the started attempt's time left; 0 for any other.
    */
   firstDiscount: number;
 }
+
+/**
+ * A chain's next-best with its count regrown over the stretch before it (#421's ruling 1, #434): every contract's and
+ * operation's count grows each second whatever is worked (`Bladeburner.ts:1386-1393`, core's `countGrowthPerSecond`),
+ * so the next-best's count where its stretch starts is its count read plus its regrowth over the first's
+ * attempts × seconds, and its attempts in it `bladeburnerAttemptsInCount` from there. A step with no count to bound it
+ * (or resting alone's) as it is.
+ */
+function regrownNext(
+  next: BladeburnerRankStep,
+  { count, growth }: Pick<PlanCandidate, "count" | "growth">,
+  first: BladeburnerRankStep,
+): BladeburnerRankStep {
+  const attempts = next.attempts ?? Number.POSITIVE_INFINITY;
+  const stretch = (first.attempts ?? Number.POSITIVE_INFINITY) * first.seconds;
+  if (!Number.isFinite(attempts) || !Number.isFinite(stretch)) return next;
+  return { ...next, attempts: bladeburnerAttemptsInCount(count + growth * stretch, growth, next.seconds) };
+}
+
+/**
+ * The draws a tail's rate after a plan's stretches takes over the six's spread (#434's ruling 1,
+ * ./bladeburner-spread.ts), common to every plan priced. Measured, not chosen: see #434.
+ */
+export const BLADEBURNER_SPREAD_DRAWS = 4;
+
+/**
+ * Each tail's draws, kept by their figures (#434): a reading's solves (B4's cities, the route's, the report's folds)
+ * share them. The oldest dropped first past a reading's few.
+ */
+const SPREAD_TAILS = new Map<string, number>();
+const SPREAD_TAILS_KEPT = 1024;
 
 /** Every plan `chooseBladeburnerAction` weighs, in the game's order, resting alone first. */
 function planCandidates(
@@ -1225,6 +1263,12 @@ function planCandidates(
        * Only `bladeburnerPricedInput` reads it (each chance at it, #422's round 2), not the forecast.
        */
       ratio?: number;
+      /**
+       * The tail's draws over the six's spread (#434): absent, `BLADEBURNER_SPREAD_DRAWS`; 0, none (every plan's tail
+       * the mean path's rate). `spreadSeed`: their seed series, absent `BLADEBURNER_SPREAD_SEED` (the research's).
+       */
+      spreadDraws?: number;
+      spreadSeed?: number;
     };
     /** The max HP and the money read (#418): each plan's hospital money a second. None: not read (null). */
     hospital?: { hpMax: number; money: number };
@@ -1241,7 +1285,12 @@ function planCandidates(
   },
   /** The plans as well as the tail's supply: the tail's own callers (`bladeburnerTailMix`, its rate) need only the latter. */
   plans = true,
-): { candidates: PlanCandidate[]; supply: BladeburnerRankSource[] } {
+): {
+  candidates: PlanCandidate[];
+  supply: BladeburnerRankSource[];
+  /** The tail's rate after a chain's stretches over the mean path's (#434), or null: no drift, no draws. */
+  spread: ((legs: readonly BladeburnerSpreadLeg[]) => number) | null;
+} {
   const readMults = bladeburnerSkillMultsOf(skills.read ?? {});
   const mults = skills.planned === undefined ? readMults : bladeburnerSkillMultsOf(skills.planned);
   const at = forecast ?? person;
@@ -1273,7 +1322,7 @@ function planCandidates(
     regain,
   };
   // Every plan weighed, in the game's order (resting alone first): its step to a target with it (#386).
-  const candidates: PlanCandidate[] = [{ plan: alone, step: null, name: null, firstDiscount: 0 }];
+  const candidates: PlanCandidate[] = [{ plan: alone, step: null, name: null, count: 0, growth: 0, firstDiscount: 0 }];
   // Each action's long-run supply (#392's decision, #395's review): every way to work it, whatever its count now (its
   // regrowth is the action's).
   const supply: BladeburnerRankSource[] = [];
@@ -1472,15 +1521,61 @@ function planCandidates(
     }
     steps.push({ action, read, ways, most, priceOf, tailPrice, horizonOf });
   }
-  if (!plans) return { candidates, supply };
+  if (!plans) return { candidates, supply, spread: null };
   // #421's term 3: each action's attempts a second in the chain's tail, the sustainable rate's (`fastestToTarget`'s,
   // over `supply`), from its linear programme's primal (`bladeburnerSustainableMix`, `bladeburnerTailMix`'s).
   const shares = new Map<string, number>();
-  if (driftStart !== null && horizon > 0) {
-    for (const { source, perSecond } of bladeburnerSustainableMix(supply, alone.rankPerSecond).parts) {
-      const name = supply[source]?.name;
-      if (name !== undefined) shares.set(name, (shares.get(name) ?? 0) + perSecond);
-    }
+  const mixParts = driftStart !== null && horizon > 0 ? bladeburnerSustainableMix(supply, alone.rankPerSecond).parts : [];
+  for (const { source, perSecond } of mixParts) {
+    const name = supply[source]?.name;
+    if (name !== undefined) shares.set(name, (shares.get(name) ?? 0) + perSecond);
+  }
+  // The tail after a chain's stretches over the six's spread (#434's ruling 1, ./bladeburner-spread.ts): the reading's
+  // tail mix held (the walks' policy), its rate over the draws after the stretches, to the horizon, over its rate over
+  // the same draws from the reading over the horizon (the linear programme's own span); the level the mean path's.
+  const draws = drift?.spreadDraws ?? BLADEBURNER_SPREAD_DRAWS;
+  let spread: ((legs: readonly BladeburnerSpreadLeg[]) => number) | null = null;
+  if (driftStart !== null && reference !== undefined && horizon > 0 && draws > 0) {
+    const parts: BladeburnerSpreadPart[] = mixParts.flatMap(({ source, option, perSecond }) => {
+      const each = steps[source];
+      const level = supply[source]?.options[option]?.level;
+      const way = each?.ways.find((one) => one.level === level);
+      if (each === undefined || way === undefined || !(perSecond > 0)) return [];
+      return [
+        {
+          action: { name: each.action.name },
+          chance: way.chanceRead,
+          perSecond,
+          attemptSeconds: way.seconds,
+          gain: way.gain,
+          loss: way.loss,
+        },
+      ];
+    });
+    const options = {
+      charisma: at.skills.charisma,
+      restRank: alone.rankPerSecond,
+      draws,
+      ...(drift?.spreadSeed === undefined ? {} : { seed: drift.spreadSeed }),
+    };
+    const rateAfter = (legs: readonly BladeburnerSpreadLeg[], seconds: number) => {
+      const key = JSON.stringify([driftStart, parts, legs, seconds, options]);
+      let rate = SPREAD_TAILS.get(key);
+      if (rate === undefined) {
+        rate = bladeburnerSpreadTail(driftStart, reference, legs, parts, seconds, options).rate;
+        SPREAD_TAILS.set(key, rate);
+        if (SPREAD_TAILS.size > SPREAD_TAILS_KEPT) SPREAD_TAILS.delete(SPREAD_TAILS.keys().next().value as string);
+      }
+      return rate;
+    };
+    spread = (legs) => {
+      const seconds = horizon - legs.reduce((sum, leg) => sum + leg.seconds, 0);
+      // Stretches past the horizon: no tail in it to price (the mean path's rate).
+      if (!(seconds > 0) || parts.length === 0) return 1;
+      const from = rateAfter([], horizon);
+      const after = rateAfter(legs, seconds);
+      return from > 0 && after > 0 ? after / from : 1;
+    };
   }
   for (const { action, read, ways, most, priceOf, tailPrice, horizonOf } of steps) {
     // The plan's own step (#421's term 3): its drift over the attempts its chain makes in the horizon, not the
@@ -1547,12 +1642,14 @@ function planCandidates(
           plan,
           step,
           name: action.name,
+          count: read.count,
+          growth,
           firstDiscount: timeLeft === null ? 0 : seconds - timeLeft,
         });
       }
     }
   }
-  return { candidates, supply };
+  return { candidates, supply, spread };
 }
 
 /**
@@ -1574,6 +1671,8 @@ function fastestToTarget(
   supply: readonly BladeburnerRankSource[],
   { rank, target }: { rank: number; target: number },
   prune: boolean,
+  /** The tail's rate after a chain's stretches over the mean path's (#434, `planCandidates`'), or null: the same tail. */
+  spread: ((legs: readonly BladeburnerSpreadLeg[]) => number) | null = null,
 ): BladeburnerActionPlan[] {
   const distance = target - rank;
   const aloneSeconds = (plan: BladeburnerActionPlan) =>
@@ -1622,10 +1721,7 @@ function fastestToTarget(
     if (!counted) return bladeburnerSecondsToRankAtLeast(step, rank, target) - discount;
     // The next-best's search: its own count, then the tail. The choice's: the plan's count, then its next-best's.
     if (!bounded || name === null) return leastThrough([withCount(step)]) - discount;
-    const next = nextAfter(name);
-    return (
-      (next === undefined ? leastThrough([withCount(step)]) : leastThrough([step, ...sequenceOf(next)])) - discount
-    );
+    return leastThrough(sequenceOf(chainOf(candidate))) - discount;
   };
   // The best among `pool` by `secondsOf`, Wald's bound (`leastOf`) ruling out the rest when pruned.
   const search = (
@@ -1661,8 +1757,7 @@ function fastestToTarget(
   // The next-best after an action's count (cached by the action spent): its step, with its own count (#392), then
   // resting alone.
   const nextBest = new Map<string, BladeburnerRankStep | undefined>();
-  // Its candidate, where there's one (the walks' chain, `nextOf`). Labelled: its count is the one read, its regrowth
-  // over the plan's own stretch left out (#421's ruling 4: moved to #424, never built there, now #434's).
+  // Its candidate, where there's one (its count regrown, `chainOf`; the walks' chain, `nextOf`).
   const nextPlans = new Map<string, PlanCandidate>();
   // Each plan's time with its own count then resting alone, solved once for every next-best search it's in.
   const counted = new Map<PlanCandidate, number>();
@@ -1696,17 +1791,54 @@ function fastestToTarget(
     }
     return nextBest.get(name);
   };
+  // A stretch of a chain as the spread's draws take it (#434): its action's chance read, its attempts over their time.
+  const legOf = (plan: BladeburnerActionPlan, step: BladeburnerRankStep): BladeburnerSpreadLeg | null => {
+    const attempts = step.attempts ?? Number.POSITIVE_INFINITY;
+    if (plan.work === null || !Number.isFinite(attempts)) return null;
+    return {
+      action: { name: plan.work.name },
+      chance: plan.work.drift?.chanceRead ?? plan.work.chance,
+      attempts,
+      seconds: attempts * step.seconds,
+    };
+  };
+  // A bounded plan's chain (#434): its count; its next-best's (chosen at the counts read, `nextAfter`, for the cost)
+  // with its count regrown over the plan's (`regrownNext`, #421's ruling 1); then the tail, at the mean path's rate
+  // times the draws' ratio after those stretches (`spread`, the six's spread). Kept by candidate.
+  const chains = new Map<PlanCandidate, BladeburnerRankStep>();
+  const chainOf = (candidate: PlanCandidate): BladeburnerRankStep => {
+    const known = chains.get(candidate);
+    if (known !== undefined) return known;
+    const step = candidate.step as BladeburnerRankStep;
+    const name = candidate.name as string;
+    const next = nextAfter(name);
+    const nextPlan = nextPlans.get(name);
+    const regrown = next === undefined || nextPlan === undefined ? next : regrownNext(next, nextPlan, step);
+    let rate = tailRate;
+    if (spread !== null) {
+      const legs = [legOf(candidate.plan, step)];
+      // The next-best's stretch where it ends in the tail (a count, not one that keeps up or resting alone).
+      if (regrown !== undefined && regrown.tailRate !== undefined && nextPlan !== undefined) {
+        legs.push(legOf(nextPlan.plan, regrown));
+      }
+      const priced = legs.filter((leg): leg is BladeburnerSpreadLeg => leg !== null);
+      if (priced.length === legs.length) rate = tailRate * spread(priced);
+    }
+    const chain =
+      regrown === undefined
+        ? { ...step, tailRate: rate }
+        : { ...step, next: regrown.tailRate === undefined ? regrown : { ...regrown, tailRate: rate } };
+    chains.set(candidate, chain);
+    return chain;
+  };
   // A plan's expected time from the reading (#421's ruling 3): its walk's, less the seconds its first attempt saves
   // (the action under way's time left: the first attempt always runs, its draw the same, so exactly that less).
-  const secondsOf = ({ plan, step, name, firstDiscount }: PlanCandidate) => {
+  const secondsOf = (candidate: PlanCandidate) => {
+    const { plan, step, name, firstDiscount } = candidate;
     if (step === null) return aloneSeconds(plan);
     const bounded = (step.attempts ?? Number.POSITIVE_INFINITY) < Number.POSITIVE_INFINITY && name !== null;
     if (!bounded) return bladeburnerSecondsToRank(unbounded(step), rank, target) - firstDiscount;
-    const next = nextAfter(name);
-    return (
-      bladeburnerSecondsToRank({ ...step, ...(next === undefined ? { tailRate } : { next }) }, rank, target) -
-      firstDiscount
-    );
+    return bladeburnerSecondsToRank(chainOf(candidate), rank, target) - firstDiscount;
   };
   // The plan the chain follows a plan's count with (#421's term 2: check 3's walks follow the rule's own chain).
   const nextOf = ({ step, name }: PlanCandidate): BladeburnerChainNext | undefined => {

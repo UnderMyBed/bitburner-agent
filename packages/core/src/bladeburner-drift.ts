@@ -495,6 +495,16 @@ function diplomacyPercentOf(charisma: number): number {
 const DIPLOMACY_SECONDS = 60;
 
 /**
+ * Diplomacy's seconds to take a city's chaos `chaos` down to `ceiling` (B4's hold, as the path's `hold`): each 60 s
+ * keeps 1 − charisma's percent of it, so ln(ceiling/chaos)/ln(keep) of them; 0 at or under the ceiling.
+ */
+export function bladeburnerDiplomacySecondsTo(chaos: number, ceiling: number, charisma: number): number {
+  const keep = 1 - diplomacyPercentOf(charisma) / 100;
+  if (!(chaos > ceiling) || !(ceiling > 0) || !(keep > 0 && keep < 1)) return 0;
+  return (DIPLOMACY_SECONDS * Math.log(ceiling / chaos)) / Math.log(keep);
+}
+
+/**
  * A city's competence factor on every chance there (#418): (pop)^0.7 over the chaos's factor (`Actions/Action.ts:
  * 88-103`), on the path the factor's mean over its chaos mix, each cohort's chaos at most `ceiling` (Diplomacy's hold).
  */

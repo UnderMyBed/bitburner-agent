@@ -1,0 +1,29 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-p2.test.ts > #434 phase 2 > check 3 under the spread tail
+p2 setup: the rule's pick Raid 1 (Hyperbolic Regeneration Chamber) 5535.0 min, then Bounty Hunter (125 ms, the first solve); Bounty Hunter 1 (Field Analysis) 5685.8 min, then Raid; Raid 1 (Field Analysis) 5535.4 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5667.4 min, then Raid
+p2 the mean path's tail for every plan (draws 0, the regrowth in): the rule's pick Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Raid 1 (Field Analysis) 5468.3 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5471.2 min, then Raid
+p2 plans Bounty Hunter first: priced 5685.8 min (the mean path's tail 5466.3), walked 4806.3 ± 17.9 min, bias 879.4 min; the chain 28.0, 52.0
+p2 plans Raid first: priced 5535.4 min (the mean path's tail 5468.3), walked 4755.6 ± 17.6 min, bias 779.8 min; the chain 30.8, 101.8
+p2 plans Retirement first: priced 5667.4 min (the mean path's tail 5471.2), walked 4802.6 ± 17.8 min, bias 864.8 min; the chain 26.0, 49.7
+p2 plans: Bounty Hunter first less Raid first, walked 50.7 ± 6.0 min, priced 150.4 min (the mean path's tail -2.0); walks 7.8 s
+p2 k 1: Bounty Hunter first less Raid first priced 141.0 min, its sd over 20 seed series 38.4 min (the walks' error 6.0); Retirement first less Raid first 144.0, sd 59.2; the rule picks Raid first in 19; 29 ms a solve
+p2 k 2: Bounty Hunter first less Raid first priced 128.3 min, its sd over 20 seed series 34.1 min (the walks' error 6.0); Retirement first less Raid first 118.8, sd 51.7; the rule picks Raid first in 18; 37 ms a solve
+p2 k 4: Bounty Hunter first less Raid first priced 155.8 min, its sd over 20 seed series 47.8 min (the walks' error 6.0); Retirement first less Raid first 143.3, sd 49.7; the rule picks Raid first in 18; 56 ms a solve
+p2 k 8: Bounty Hunter first less Raid first priced 163.7 min, its sd over 20 seed series 40.8 min (the walks' error 6.0); Retirement first less Raid first 148.8, sd 34.0; the rule picks Raid first in 20; 105 ms a solve
+p2 k 16: Bounty Hunter first less Raid first priced 152.2 min, its sd over 20 seed series 32.4 min (the walks' error 6.0); Retirement first less Raid first 140.0, sd 28.5; the rule picks Raid first in 20; 189 ms a solve
+p2 k 64: Bounty Hunter first less Raid first priced 149.6 min, its sd over 20 seed series 17.5 min (the walks' error 6.0); Retirement first less Raid first 139.7, sd 15.8; the rule picks Raid first in 20; 717 ms a solve
+p2 states Bounty Hunter first: 1200 walks' tail starts, 4 draws each (2.8 s): the spread tail at the walks' mix 0.5111 ± 0.0012 rank a minute, the walks 0.4971 ± 0.0018, the difference 0.0140 ± 0.0024
+p2 states Raid first: 1200 walks' tail starts, 4 draws each (2.7 s): the spread tail at the walks' mix 0.5208 ± 0.0012 rank a minute, the walks 0.5054 ± 0.0018, the difference 0.0154 ± 0.0024
+
+ ❯ packages/core/test/zz434-p2.test.ts (1 test | 1 failed) 36137ms
+   ❯ #434 phase 2 (1)
+     × check 3 under the spread tail 36136ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:20:26
+   Duration  36.79s (tests 100%)
+
+watchdog: done; node processes left from this run: 0

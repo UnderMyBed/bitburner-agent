@@ -1,0 +1,18 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-p2.test.ts > #434 phase 2 > check 3 under the spread tail
+p2 setup: the rule's pick Raid 1 (Hyperbolic Regeneration Chamber) 5529.6 min, then Bounty Hunter (129 ms, the first solve); Bounty Hunter 1 (Field Analysis) 5683.0 min, then Raid; Raid 1 (Field Analysis) 5531.9 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5664.0 min, then Raid
+p2 the mean path's tail for every plan (draws 0, the regrowth in): the rule's pick Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Raid 1 (Field Analysis) 5468.3 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5471.2 min, then Raid
+p2 diag a draw's difference (Raid first less Bounty Hunter first, rank a minute): 0.0137 ± 0.0002, sd 0.0080; quantiles 1% -0.0063, 10% 0.0069, 50% 0.0127, 90% 0.0217, 99% 0.0442, min -0.0270, max 0.0543; the reading's sd 0.0711; about 10138 min a rank a minute at the mean path's level, so a draw's gap sd about 81 min and K for 6.0 min about 181
+p2 diag Bounty Hunter first: legs Bounty Hunter 49.0 in 59.6 min, Raid 68.0 in 125.8 min (185.4 min); the tail to the horizon 0.4881 (over the reading's 0.5136: ×0.9503), over a common 4349 min 0.4872, the reading's own over 4398 min 0.5100 (×0.9571); 1024 draws
+p2 diag Raid first: legs Raid 37.0 in 68.5 min, Bounty Hunter 136.0 in 165.3 min (233.8 min); the tail to the horizon 0.5019 (over the reading's 0.5136: ×0.9771), over a common 4349 min 0.5019, the reading's own over 4349 min 0.5090 (×0.9859); 1024 draws
+p2 diag Retirement first: legs Retirement 44.0 in 49.7 min, Raid 63.0 in 116.6 min (166.3 min); the tail to the horizon 0.4895 (over the reading's 0.5136: ×0.9530), over a common 4349 min 0.4881, the reading's own over 4417 min 0.5104 (×0.9591); 1024 draws
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:23:41
+   Duration  8.39s (tests 98%, import 1%, transform 1%)
+
+watchdog: done; node processes left from this run: 0

@@ -1,0 +1,18 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-p2.test.ts > #434 phase 2 > check 3 under the spread tail
+p2 setup: the rule's pick Raid 1 (Hyperbolic Regeneration Chamber) 5535.0 min, then Bounty Hunter (121 ms, the first solve); Bounty Hunter 1 (Field Analysis) 5685.8 min, then Raid; Raid 1 (Field Analysis) 5535.4 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5667.4 min, then Raid
+p2 the mean path's tail for every plan (draws 0, the regrowth in): the rule's pick Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Raid 1 (Field Analysis) 5468.3 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5471.2 min, then Raid
+p2 plans Bounty Hunter first: priced 5685.8 min (the mean path's tail 5466.3), walked 4806.3 ± 17.9 min, bias 879.4 min; the chain 28.0, 52.0
+p2 plans Raid first: priced 5535.4 min (the mean path's tail 5468.3), walked 4755.6 ± 17.6 min, bias 779.8 min; the chain 30.8, 101.8
+p2 plans Retirement first: priced 5667.4 min (the mean path's tail 5471.2), walked 4802.6 ± 17.8 min, bias 864.8 min; the chain 26.0, 49.7
+p2 plans: Bounty Hunter first less Raid first, walked 50.7 ± 6.0 min, priced 150.4 min (the mean path's tail -2.0); walks 7.7 s
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:20:03
+   Duration  8.52s (tests 98%, import 1%, transform 1%)
+
+watchdog: done; node processes left from this run: 0
