@@ -578,7 +578,13 @@ describe("#436", () => {
           const onSeries = SERIES.map((seed) => blackOpsRouteOnSeries(p.route, seed));
           const used = onSeries.filter((x) => x.replays?.used);
           const span = used.length > 0 ? `${h(p.training + Math.min(...used.map((x) => x.seconds)))}–${h(p.training + Math.max(...used.map((x) => x.seconds)))} h` : "none";
-          const sorted = [...augs].sort((a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0));
+          // Dearest first, each prerequisite before it (the game's rule).
+          const left = [...augs].sort((a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0));
+          const sorted: string[] = [];
+          while (left.length > 0) {
+            const i = left.findIndex((x) => (AUGMENTATIONS[x]?.prereqs ?? []).every((q) => sorted.includes(q) || !augs.includes(q)));
+            sorted.push(...left.splice(i < 0 ? 0 : i, 1));
+          }
           const money = purchaseSequenceCost(sorted, { installed: {}, queued: [], sourceFile11Level: 0, bitNodeMultipliers: { AugmentationMoneyCost: 1, AugmentationRepCost: 1 } }).money;
           say(`${line(`G ${label}`, p)}; the gate on 10 series: used on ${used.length}/10 (at the fallback ${onSeries.map((x) => x.replays?.replaysWithFallback ?? -1).join(",")}), used figures ${span}; bought in one install $${(money / 1e9).toFixed(2)}b`);
         } finally {
