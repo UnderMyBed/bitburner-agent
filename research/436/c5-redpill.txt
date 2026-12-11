@@ -1,0 +1,4 @@
+R hacking multiplier from augmentations ×2: BN6's 6,000 needs 2.93e+87 raw experience, BN4's 9,000 6.69e+50: ×4.38e+36
+R hacking multiplier from augmentations ×4: BN6's 6,000 needs 2.46e+45 raw experience, BN4's 9,000 9.31e+26: ×2.65e+18
+R hacking multiplier from augmentations ×8: BN6's 6,000 needs 2.26e+24 raw experience, BN4's 9,000 1.10e+15: ×2.06e+9
+R hacking multiplier from augmentations ×16: BN6's 6,000 needs 6.84e+13 raw experience, BN4's 9,000 1.19e+9: ×5.74e+4

@@ -460,7 +460,37 @@ describe("#436", () => {
           say(line(`K BN${bitNode} ${n} sleeve(s) infiltrating (+${(Math.sqrt(n) / 2).toFixed(3)} counts a minute each)`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode }))));
       }
     }
+    if (PART === "sleeves2") {
+      // Sleeves with no install at all (no shop: its money not needed), and BN7 at its later entry with the shop.
+      for (const n of [1, 3])
+        say(line(`K2 BN6 ${n} sleeve(s), no install`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 6, augs: [] }))));
+      for (const n of [3, 8])
+        say(line(`K2 BN7 ${n} sleeve(s), SF6.3, SF7.3, the shop`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14 }))));
+      say(line(`K2 BN6 no sleeve, no install (as is)`, priced({ bitNode: 6, augs: [] })));
+    }
+    if (PART === "redpill") {
+      // w0r1d_d43m0n: 3000 × WorldDaemonDifficulty (BN6 2, BN4 3; `Server/ServerHelpers.ts:383-385`), the level
+      // ⌊M·(32·ln(exp + 534.6) − 200)⌋ (core's skillExpFor), M the hacking level multiplier: BN6's 0.35 × SF1.3 1.28
+      // × SF5.1 1.08 × the augmentations' A, against BN4's 1 × 1.28 × A; the experience gained × HackExpGain (BN6 0.25,
+      // BN4 0.4; `BitNode/BitNode.tsx:633-661`, `:694-727`).
+      for (const A of [2, 4, 8, 16]) {
+        const six = skillExpFor(6000, 0.35 * 1.28 * 1.08 * A) / 0.25;
+        const four = skillExpFor(9000, 1.28 * A) / 0.4;
+        say(`R hacking multiplier from augmentations ×${A}: BN6's 6,000 needs ${six.toExponential(2)} raw experience, BN4's 9,000 ${four.toExponential(2)}: ×${(six / four).toExponential(2)}`);
+      }
+    }
     if (PART === "bound") {
+      for (const [n, label] of [
+        [1, "SF10.1"],
+        [3, "SF10.3"],
+      ] as const)
+        say(
+          line(
+            `B BN7 ${n} sleeve(s) (${label}), SF6.3, SF7.3, EVERY`,
+            withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14, augs: EVERY_NAMES })),
+          ),
+        );
+      say(line(`B BN7 8 sleeves, SF6.3, SF7.3, EVERY + NeuroFlux 60, intelligence 500`, withCounts(1, Math.sqrt(8) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14, augs: EVERY_NAMES, neuroFlux: 60, intelligence: 500 }))));
       for (const bitNode of [6, 7] as const) {
         for (const combat of [100, 300])
           say(
