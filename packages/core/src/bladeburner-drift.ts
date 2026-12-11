@@ -604,7 +604,7 @@ export interface BladeburnerDriftResult {
  * tail's 17% is the city the path carries at its mean where B4 works the best of six the events spread apart (−0.063
  * rank a minute for both plans; #423's Bounty Hunter's chance 0.417 priced, 0.485 an attempt walked), the rest
  * unattributed; and the state the stretches leave inverts the plans' tails, New Tokyo's mean chaos past the threshold
- * flipping the sign. Both need the six's spread, not a mean (#421's term 1; #434 built it on `spread`, unmerged, and
+ * flipping the sign. Both needed the six's spread, not a mean (#421's term 1; #434 built it on `spread`, unmerged, and
  * closed by measurement: `docs/architecture.md` §11). In attempts one at a time to
  * `BLADEBURNER_DRIFT_CHUNKS`,
  * past it in that many chunks, each chunk's attempts at the chance before each, as if linear over the chunk (the

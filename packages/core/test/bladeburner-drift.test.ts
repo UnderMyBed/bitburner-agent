@@ -2149,10 +2149,11 @@ interface CheckThreePick {
  * difference (step 1, the error of the difference 70.0 min), and the tail priced at the state the mean path leaves
  * after the stretches inverts the tails' order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
  * realisation by realisation. The fix needed the six cities' spread, not a mean (#421's term 1): #434 built it on
- * branch `spread` and closed by measurement (its rulings 3 and 4; `docs/architecture.md` §11): the spread tail passes
- * its bar and takes Raid first, but each leg's Diplomacy keeps the priced gap past the walks' (the error of the
- * difference 97.8 min against main's 70.7), and a truer tail can't bring BN6 under its bar (75.30 ± 0.53 h by the
- * draws), so the live rule's step pricing stays as it is. A faster BN6 route is #436's research. This pin stands.
+ * branch `spread` and closed by measurement (its rulings 2 to 4; `docs/architecture.md` §11): the spread tail passes
+ * its restated bar and takes Raid first, but its priced gap stays past the walks' (130.5 min against 50.7 with step
+ * 1; the error of the difference 97.8 min against main's 68.8), the excess not decomposed (the level's pessimism or
+ * the legs); and a truer tail can't bring BN6 under its bar (75.30 ± 0.53 h by 1,600 draws on one Windows machine),
+ * so the live rule's step pricing stays as it is. A faster BN6 route is #436's research. This pin stands.
  */
 const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
 
