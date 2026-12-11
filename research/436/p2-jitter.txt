@@ -1,0 +1,12 @@
+J BN7 (SF6.3) SF10.3, the shop, n×(1+0): total 67.31 h, mean path 67.31 h
+J BN7 (SF6.3) SF10.3, the shop, n×(1+1e-12): total 66.84 h, mean path 66.84 h
+J BN7 (SF6.3) SF10.3, the shop, n×(1-1e-12): total 67.50 h, mean path 67.50 h
+J BN7 (SF6.3) SF10.3, the shop, n×(1+1e-9): total 66.74 h, mean path 66.74 h
+J BN6 SF10.3, no install, n×(1+0): total 71.15 h, mean path 71.15 h
+J BN6 SF10.3, no install, n×(1+1e-12): total 70.90 h, mean path 70.90 h
+J BN6 SF10.3, no install, n×(1-1e-12): total 71.15 h, mean path 71.15 h
+J BN6 SF10.3, no install, n×(1+1e-9): total 71.44 h, mean path 71.44 h
+J BN6 SF10.1, the shop, n×(1+0): total 33.89 h, mean path 37.54 h ± 0.30
+J BN6 SF10.1, the shop, n×(1+1e-12): total 33.81 h, mean path 37.52 h ± 0.30
+J BN6 SF10.1, the shop, n×(1-1e-12): total 33.90 h, mean path 37.54 h ± 0.30
+J BN6 SF10.1, the shop, n×(1+1e-9): total 33.88 h, mean path 37.52 h ± 0.31

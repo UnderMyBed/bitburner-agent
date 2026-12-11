@@ -1,0 +1,4 @@
+D BN4.2's multipliers in BN10: m 4.406; 6,000 needs 1.57e+21 exp (BN4's 9,000 at its m: 5.97e+13); from 0 at its rate rescaled 1.06e+8 h; Daedalus's 2,500 needs 2.60e+10 exp, 0.00 h
+D BN4.2's rate rescaled: 6,000 in 7.80 h needs m 7.179, mults.hacking 17.99 (×1.63 BN4.2's, 50 more NeuroFlux Governor levels at ×1.01); its level at BN4.2's last experience ×2.85: 3729
+D BN4.3's multipliers in BN10: m 2.919; 6,000 needs 4.05e+30 exp (BN4's 9,000 at its m: 2.56e+19); from 0 at its rate rescaled 7.35e+17 h; Daedalus's 2,500 needs 2.17e+14 exp, 95.65 h
+D BN4.3's rate rescaled: 6,000 in 7.80 h needs m 7.466, mults.hacking 18.71 (×2.56 BN4.3's, 95 more NeuroFlux Governor levels at ×1.01); its level at BN4.2's last experience ×2.85: 2471

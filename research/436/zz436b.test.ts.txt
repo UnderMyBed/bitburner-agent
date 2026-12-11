@@ -275,7 +275,7 @@ const say = (s: string) => {
 };
 
 describe("#436", () => {
-  test(`part ${PART}`, () => {
+  test(`part ${PART}`, async () => {
     if (PART === "pilot") {
       for (const bitNode of [6, 7] as const) say(line(`BN${bitNode} baseline (combat 100, the shop)`, priced({ bitNode })));
       const p = priced({ bitNode: 6 });
@@ -591,6 +591,94 @@ describe("#436", () => {
           g.__I436_SLEEVES = 0;
         }
       }
+    }
+    if (PART === "bn10") {
+      // BN10's hacking route by core's own level functions (`hackingExpOfLevel`, `secondsToHackingLevel`): w0r1d_d43m0n
+      // at 3000 × 2 = 6,000 (`BitNode.tsx:844-888`, `WorldDaemonDifficulty` 2; `ServerHelpers.ts:383-385`), the level
+      // multiplier m = mults.hacking × 0.35 (`HackingLevelMultiplier`), HackExpGain 1 (unset). BN4's endgames as measured
+      // (core's red-pill-level.test.ts:321-337, the readback's dphase): BN4.2 m 11.042 (BN4 HackingLevelMultiplier 1),
+      // 2.09e9 exp/s at about 8,500, 7.8 h from 0 to 9,000; BN4.3 m 7.3167, 4.91e8 exp/s at about 5,400. In BN10 after
+      // BN5.3, SF5.3 adds ×1.14 to mults.hacking and hacking_exp (`applySourceFile.ts:78-91`); the rate is the measured
+      // one × 1.14 × 1/0.4 (BN4's HackExpGain 0.4, `BitNode.tsx:649`): a measured rate rescaled, labelled.
+      const { hackingExpOfLevel, hackingLevelOfExp } = await import("../src/batcher.ts");
+      const { secondsToHackingLevel } = await import("../src/levelling.ts");
+      const ends = [
+        ["BN4.2", 11.042, (5.588e13 - 2.827e12) / 25_320, 8500],
+        ["BN4.3", 7.3167, (1.66e13 - 6.512e11) / 32_460, 5400],
+      ] as const;
+      for (const [name, mHere, rate, atLevel] of ends) {
+        const scaled = { expPerSecond: (rate * 1.14) / 0.4, atLevel };
+        const m10 = mHere * 1.14 * 0.35;
+        const t = secondsToHackingLevel(0, 6000, m10, scaled);
+        say(
+          `D ${name}'s multipliers in BN10: m ${m10.toFixed(3)}; 6,000 needs ${hackingExpOfLevel(6000, m10).toExponential(2)} exp (BN4's 9,000 at its m: ${hackingExpOfLevel(9000, mHere).toExponential(2)}); ` +
+            `from 0 at its rate rescaled ${(t / 3600).toExponential(2)} h; Daedalus's 2,500 needs ${hackingExpOfLevel(2500, m10).toExponential(2)} exp, ${(secondsToHackingLevel(0, 2500, m10, scaled) / 3600).toFixed(2)} h`,
+        );
+        // The m at which BN10's 6,000 takes what BN4.2's 9,000 took (its measured 8 h 2 min ≈ 7.8 h by the function).
+        const target = secondsToHackingLevel(0, 9000, 11.042, { expPerSecond: (5.588e13 - 2.827e12) / 25_320, atLevel: 8500 });
+        let lo = m10;
+        let hi = 100;
+        for (let k = 0; k < 80; k++) {
+          const mid = (lo + hi) / 2;
+          if (secondsToHackingLevel(0, 6000, mid, scaled) > target) lo = mid;
+          else hi = mid;
+        }
+        const neededMults = hi / (0.35 * 1.14);
+        say(
+          `D ${name}'s rate rescaled: 6,000 in ${(target / 3600).toFixed(2)} h needs m ${hi.toFixed(3)}, mults.hacking ${neededMults.toFixed(2)} (×${(neededMults / mHere).toFixed(2)} ${name}'s, ` +
+            `${Math.ceil(Math.log(neededMults / mHere) / Math.log(1.01))} more NeuroFlux Governor levels at ×1.01); its level at BN4.2's last experience ×2.85: ${hackingLevelOfExp(5.588e13 * 2.85, m10).toFixed(0)}`,
+        );
+      }
+    }
+    if (PART === "campaign") {
+      // core's own selector (`nextBitNodeOf`) from BN5.1 (the campaign's BitNode now, SF1.3 SF4.3), destroy by destroy:
+      // today's core, and with (a) BN10's tables (BN10 playable) and (b) BN6 playable once SF10 ≥ 1 after the destroy
+      // (the sleeve-priced estimate under the bar from SF10.1 with the shop: sf10's 33.89 h), BN7 still not (sf10's
+      // 67-70 h by its mean path at SF10.1-3, SF6.3).
+      const { nextBitNodeOf, sourceFilesAfterDestroy, describeSkipped } = await import("../src/campaign-order.ts");
+      const { bitNodeUnplayableReason } = await import("../src/bitnodes.ts");
+      const chain = (label: string, rule: (bitNode: number, sf: Record<string, number>) => string | null) => {
+        let current = 5;
+        let sf: Record<string, number> = { "1": 3, "4": 3 };
+        const seen: string[] = [`BN5.1`];
+        for (let k = 0; k < 14; k++) {
+          const after = sourceFilesAfterDestroy(current, sf);
+          const next = nextBitNodeOf({ currentNode: current, ownedSF: sf, unplayable: (b) => rule(b, after) });
+          if (next.replay !== null) {
+            seen.push(`replay BN${next.bitNode} (${describeSkipped(next.skipped)})`);
+            break;
+          }
+          sf = after;
+          current = next.bitNode;
+          seen.push(`BN${current}.${(sf[String(current)] ?? 0) + 1}`);
+        }
+        say(`C ${label}: ${seen.join(" → ")}`);
+      };
+      chain("today's core", (b) => bitNodeUnplayableReason(b));
+      chain("(a) BN10's tables only", (b) => (b === 10 ? null : bitNodeUnplayableReason(b)));
+      chain("(a) and (b) BN6 playable from SF10.1", (b, sf) =>
+        b === 10 || (b === 6 && (sf["10"] ?? 0) >= 1) ? null : bitNodeUnplayableReason(b),
+      );
+    }
+    if (PART === "jitter") {
+      // Is the sf10 rows' gap to the data-raise the route's sensitivity to the last bits of the rate? The same case
+      // with the sleeves' count ×(1 ± 1e-12) (__I436_SLEEVES is read as a number, so n·(1+ε) moves the rate by ε/2).
+      const g = globalThis as { __I436_SLEEVES?: number };
+      const cases: [string, Case, number][] = [
+        ["BN7 (SF6.3) SF10.3, the shop", { bitNode: 7, sf6: 1.14 }, 3],
+        ["BN6 SF10.3, no install", { bitNode: 6, augs: [] }, 3],
+        ["BN6 SF10.1, the shop", { bitNode: 6 }, 1],
+      ];
+      for (const [label, c, n] of cases)
+        for (const eps of [0, 1e-12, -1e-12, 1e-9]) {
+          g.__I436_SLEEVES = n * (1 + eps);
+          try {
+            const p = priced(c);
+            say(`J ${label}, n×(1${eps >= 0 ? "+" : ""}${eps}): total ${h(p.total)} h, mean path ${h(p.totalMean)} h${p.replays === null ? "" : ` ± ${h(p.replaysError ?? 0)}`}`);
+          } finally {
+            g.__I436_SLEEVES = 0;
+          }
+        }
     }
     if (PART === "sleeves2") {
       // Sleeves with no install at all (no shop: its money not needed), and BN7 at its later entry with the shop.
