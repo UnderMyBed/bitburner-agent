@@ -13,10 +13,11 @@
  *   that cycle, cautious (the level's rise left out); before, the prior's B + C less the time since the count was met, never less than the
  *   prior's Red Pill cycle (BN1's vary 2-4×: either way).
  * - D, w0r1d_d43m0n's level (3000 × `WorldDaemonDifficulty`, `worldDaemonRequiredLevel`): once The Red Pill is
- *   installed, levelling's chosen candidate's estimate (#336); before, D from m (#410: the time to the level after The
- *   Red Pill's install at the multipliers it would leave), else the prior's D where its level is this BitNode's,
- *   else none (optimistic: the total is "at least"). A prior whose D came before levelling (no levelling choice before
- *   its destroy: BN4.1's 419 min, 409 of them at the money pace) is cautious.
+ *   installed, levelling's chosen candidate's estimate (#336), and after an install of levelling's choice, before its
+ *   choice in the cycle, levelling's own estimate at the multipliers now held plus the re-root (#432); before, D from m
+ *   (#410: the time to the level after The Red Pill's install at the multipliers it would leave), else the prior's D
+ *   where its level is this BitNode's, else none (optimistic: the total is "at least"). A prior whose D came before
+ *   levelling (no levelling choice before its destroy: BN4.1's 419 min, 409 of them at the money pace) is cautious.
  * The prior is the last destroyed BitNode, the same number first (the brain's campaign fold measures its stretches).
  * With no prior, its terms are none and the total "at least". A term that's never (a rate of 0) makes the estimate
  * hopeless.
@@ -153,6 +154,13 @@ export interface DestroyEstimateInputs {
    * measured rates and the formula's), ms; absent or null, unmeasured (the prior's then). Infinity: no rate.
    */
   levelFromMultipliersMs?: number | null;
+  /**
+   * D after an install of levelling's choice (#432; The Red Pill's own install isn't one), before levelling's choice in
+   * the new cycle (w0r1d_d43m0n to root again): levelling's own least estimate from the experience and the multipliers
+   * now held, plus the re-root (the brain's `levelAfterInstallMsOf`), ms; absent or null, none (the prior's then).
+   * Infinity: no rate. Read only with The Red Pill installed.
+   */
+  levelAfterInstallMs?: number | null;
   prior: DestroyPrior | null;
   /** BN2's gang route (#357): its figures, required there (`destroyRouteOf`'s "gang"); ignored elsewhere. */
   gang?: DestroyGangInputs | null;
@@ -304,6 +312,21 @@ function levelTerm(inputs: DestroyEstimateInputs, requiredLevel: number): Destro
       label: "either way",
     };
   }
+  // After a levelling install (#432), before levelling's choice in the cycle: its own estimate at the multipliers now
+  // held, in place of the prior's constant (BN4.3's 09:18: 7,813 s where the prior's 8 h 1 min was 4.5× what was left).
+  const afterInstall = inputs.redPillInstalled ? (inputs.levelAfterInstallMs ?? null) : null;
+  if (afterInstall !== null) {
+    return {
+      term: "D",
+      ms: afterInstall,
+      atLeast: false,
+      source:
+        `levelling's estimate after the install (#432): w0r1d_d43m0n's level ${requiredLevel.toLocaleString("en-US")} ` +
+        "from the experience and the multipliers now held, levelling's least candidate (levelling mode's factor " +
+        "unmeasured, 1), plus w0r1d_d43m0n rooted again",
+      label: "either way",
+    };
+  }
   // D from m (#410): the multipliers this BitNode's Red Pill install would leave, in place of the prior's constant.
   const fromM = inputs.levelFromMultipliersMs ?? null;
   if (fromM !== null) {
@@ -319,6 +342,10 @@ function levelTerm(inputs: DestroyEstimateInputs, requiredLevel: number): Destro
       label: "either way",
     };
   }
+  // The prior where neither levelling's estimate nor D from m is given: before The Red Pill is priced (D from m none);
+  // with The Red Pill installed, before levelling's first choice at a cycle's first look or after an install not of
+  // levelling's choice (The Red Pill's own: levelling weighs only (b) there, #432's review); or after a levelling install
+  // whose figure the brain couldn't make, or didn't have within its wait (the brain's `LEVEL_AFTER_INSTALL_WAIT_MS`).
   if (prior?.dMs == null) return none("D", "no prior: none");
   if (prior.requiredLevel !== requiredLevel) {
     return none("D", `the prior's (${prior.bitNode}) at level ${prior.requiredLevel}, not ${requiredLevel}: none`);

@@ -34,6 +34,7 @@ import {
   hackingLevelOfExp,
   LEVEL_LOOP_RAM_GB,
   LEVELLING_CANDIDATES,
+  LEVELLING_REROOT_MS,
   type LevellingBatchPlan,
   type LevellingCandidate,
   type LevellingEstimates,
@@ -48,7 +49,9 @@ import {
   operationTimeMs,
   type SlowSnapshotData,
   type StaticSnapshotData,
+  shortestLevellingCandidate,
   threadsThatFit,
+  worldDaemonRequiredLevel,
 } from "@bitburner-agent/core";
 import type { RedPillLevellingFigures } from "./augmentations.ts";
 import { batcherMultsOf, hackingPlayerOf } from "./batcher.ts";
@@ -88,6 +91,22 @@ export type LevellingEvent = {
     levels: number | null;
     money: number | null;
   };
+  detail: string;
+};
+
+/**
+ * Stored as money begins waiting for (d)'s income (#432): levelling's look, with no estimate, since none is made while
+ * money waits (`levellingEstimateMs`). A prior's D is levelling's where it looked within `LEVELLING_PROMPT_MS` of its
+ * Red Pill (#382's review, `levellingLookTimesOf`), and the choice may come up to `LEVELLING_INCOME_WAIT_MS` after.
+ */
+export const LEVELLING_INCOME_AWAITED_EVENT_KIND = "levellingIncomeAwaited";
+
+/** Money's wait for (d)'s income in words: the dashboard's line, and the look's detail (#432). */
+const INCOME_AWAITED_LINE = "money waits for (d)'s income: none measured yet (5 min at most, #382)";
+
+export type LevellingIncomeAwaitedEvent = {
+  type: typeof LEVELLING_INCOME_AWAITED_EVENT_KIND;
+  atMs: number;
   detail: string;
 };
 
@@ -314,6 +333,64 @@ export function levellingInputsOf(
             batchingBoundSeconds: batch.batchingBoundSeconds ?? null,
           },
   };
+}
+
+/** `levelAfterInstallMsOf`'s answer while the cycle's figure isn't to hand yet (#432), and why: the estimate waits. */
+export interface LevelAfterInstallNotYet {
+  notYet: string;
+}
+
+/** Whether `levelAfterInstallMsOf`'s answer is not yet (#432). */
+export function levelAfterInstallNotYet(
+  answer: number | null | LevelAfterInstallNotYet,
+): answer is LevelAfterInstallNotYet {
+  return typeof answer === "object" && answer !== null;
+}
+
+/** What `levelAfterInstallMsOf` reads: the controller's snapshots now, and the BitNode's hacking multipliers. */
+export interface LevelAfterInstallInputs {
+  staticData: StaticSnapshotData | null;
+  mediumData: MediumSnapshotData | null;
+  mediumGameTimeMs: number | null;
+  slowData: SlowSnapshotData | null;
+  hacking: BitNodeHackingMultipliers;
+  /** More home keeps beside the Agent's reservation (#375), GB; absent, 0. */
+  homeAlsoKeptGb?: number;
+}
+
+/**
+ * D after a levelling install (#432), ms, for the time to the destroy (#360): levelling's own least estimate (core's
+ * `levellingEstimates` on `levellingFiguresOf`'s figures, as the rule scores) from the experience and the multipliers
+ * the install left, to w0r1d_d43m0n's level (`worldDaemonRequiredLevel`), plus its re-root (`LEVELLING_REROOT_MS`):
+ * the rule's own estimate a couple of minutes on, once w0r1d_d43m0n is rooted again, which until then doesn't apply.
+ * After an install the money's reset and A6 offers nothing yet, so (c) and (d) are none, (a)'s rate is measured afresh
+ * (none yet) and (b)'s factor too (1, optimistic).
+ *
+ * Not yet, with why, while the cycle's figure isn't to hand: a snapshot missing (the controller's are cleared with the
+ * Agent), the medium snapshot the old cycle's, or no levelling target rooted yet. The new Agent's first medium snapshot
+ * has only home rooted, and it roots the network in its first seconds: of the store's six installs with The Red Pill
+ * installed, the two of levelling's choice (2026-11-11 15:07:06, 2026-11-15 09:18:21) and three of The Red Pill's own
+ * had it at the next medium snapshot, 10 s on; BN1.4's own (2026-11-08 22:31:08) had none within the minute. Null
+ * where the cycle's snapshots can't make it: the player's hacking figures unread, the BitNode or its Source-Files
+ * unread, or no candidate with a target rooted (no RAM). BN4.3's 09:18 install: not yet at the slow
+ * snapshot (.664, only home rooted), 7,813 s at 09:18:31, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
+ */
+export function levelAfterInstallMsOf(inputs: LevelAfterInstallInputs): number | null | LevelAfterInstallNotYet {
+  const { staticData, mediumData, mediumGameTimeMs, slowData } = inputs;
+  const info = slowData?.resetInfo;
+  const lastAugReset = info?.lastAugReset;
+  if (staticData === null || mediumData === null || !isFiniteNumber(mediumGameTimeMs) || !isFiniteNumber(lastAugReset))
+    return { notYet: "no snapshot of the cycle yet" };
+  if (mediumGameTimeMs < lastAugReset) return { notYet: "the medium snapshot is the cycle's before" };
+  if (!isFiniteNumber(info?.currentNode) || typeof info.ownedSF !== "object" || info.ownedSF === null) return null;
+  const figures = levellingFiguresOf(staticData, mediumData, slowData, inputs.hacking, inputs.homeAlsoKeptGb);
+  if (figures === null) return null;
+  if (figures.target === null && figures.afterInstall === null) return { notYet: "no levelling target rooted yet" };
+  const required = worldDaemonRequiredLevel(info.currentNode, info.ownedSF);
+  const estimates = levellingEstimates(levellingInputsOf(figures, required, null, null, 0));
+  const candidate = shortestLevellingCandidate(estimates);
+  const seconds = candidate === null ? null : estimates[candidate];
+  return seconds === null || Number.isNaN(seconds) ? null : LEVELLING_REROOT_MS + seconds * 1000;
 }
 
 /**
@@ -583,9 +660,10 @@ export interface LevellingView {
   lines: string[];
   /**
    * Money waiting for (d)'s income (#382's review, `LEVELLING_INCOME_WAIT_MS`), and the candidate the choice would
-   * take meanwhile with (d) left out (core's `chooseLevelling` from money): the time to the destroy (#360) takes its
-   * estimate, as levelling's first choice, since (d), once measured, can only shorten the one chosen. Absent, not
-   * waiting.
+   * take meanwhile with (d) left out (core's `chooseLevelling` from money), for the dashboard. The time to the destroy
+   * (#360) takes no estimate meanwhile (#432): the meanwhile candidate is never acted on (money is held), so it's no
+   * plan's (BN4.3's 08:34:45: (c) at the money in hand, 45 h, where the choice three minutes on was (d)'s 3.4 h).
+   * Absent, not waiting.
    */
   waitingForIncome?: boolean;
   meanwhile?: LevellingCandidate;
@@ -599,7 +677,7 @@ export interface LevellingView {
 /** The levelling rule (#336), as the controller runs it. */
 export class LevellingRule {
   readonly #log: (line: string) => void;
-  readonly #emit: (event: LevellingEvent) => void;
+  readonly #emit: (event: LevellingEvent | LevellingIncomeAwaitedEvent) => void;
   #mode: LevellingCandidate = "money";
   /** The mode's rate, measured once it has settled (the game's time it may start from). */
   readonly #window = new LevellingRateWindow();
@@ -618,6 +696,16 @@ export class LevellingRule {
   #batchingSinceGameMs: number | null = null;
   #fit: { measured: number; predicted: number; factor: number } | null = null;
   #lastAugReset: number | null = null;
+  /**
+   * The cycle (its `lastAugReset`) in which levelling last chose the install (#432): kept through any switch that isn't
+   * a choice (the Agent gone with the install, so the level no longer reads as all that's left, among them), cleared by
+   * a choice of another candidate. And the cycle an install of its choice began, or null (the last install not
+   * levelling's: The Red Pill's own, or A6's). A brain restarted across the install, before the cycle's first slow
+   * snapshot, doesn't know it: the time to the destroy takes the prior's D then (one restarted mid-wait keeps the
+   * wait, the destroy rule's note).
+   */
+  #installChosenIn: number | null = null;
+  #levellingInstallCycle: number | null = null;
   /** The first update with a medium snapshot is past (it settles too: a restarted brain's loops still land). */
   #started = false;
   /** The level loop ran at the last update. */
@@ -638,7 +726,7 @@ export class LevellingRule {
   constructor({
     log = () => {},
     emit = () => {},
-  }: { log?: (line: string) => void; emit?: (event: LevellingEvent) => void }) {
+  }: { log?: (line: string) => void; emit?: (event: LevellingEvent | LevellingIncomeAwaitedEvent) => void }) {
     this.#log = log;
     this.#emit = emit;
   }
@@ -652,6 +740,14 @@ export class LevellingRule {
     return this.#mode;
   }
 
+  /**
+   * The cycle an install of levelling's choice began (#432), its `lastAugReset`, or null: the last install not its (or
+   * none seen by this brain). The time to the destroy takes levelling's own estimate after such an install.
+   */
+  levellingInstallCycle(): number | null {
+    return this.#levellingInstallCycle;
+  }
+
   update(inputs: LevellingRuleInputs): LevellingPlan {
     const { mediumData, mediumGameTimeMs, slowData } = inputs;
     const lastAugReset = slowData?.resetInfo?.lastAugReset;
@@ -659,6 +755,9 @@ export class LevellingRule {
     // An install (or a destroy): a new game, back to money (w0r1d_d43m0n to root again), each rate and fit afresh.
     if (isFiniteNumber(lastAugReset)) {
       if (this.#lastAugReset !== null && lastAugReset !== this.#lastAugReset) {
+        // Levelling's install (#432) where it chose the install in the cycle just ended.
+        this.#levellingInstallCycle = this.#installChosenIn === this.#lastAugReset ? lastAugReset : null;
+        this.#installChosenIn = null;
         if (this.#mode !== "money") this.#switch("money", inputs, null, figures, "an install reset the game");
         this.#money = null;
         this.#fit = null;
@@ -774,6 +873,7 @@ export class LevellingRule {
     // Money waits for (d)'s income (#382's review), `LEVELLING_INCOME_WAIT_MS` at most from batching's rate measured.
     const gameMs = isFiniteNumber(mediumGameTimeMs) ? mediumGameTimeMs : null;
     const awaiting = this.#mode === "money" && batchOffer !== null && this.#money !== null && this.#income === null;
+    const awaitedBefore = this.#incomeAwaitedSinceGameMs !== null;
     if (!awaiting) this.#incomeAwaitedSinceGameMs = null;
     else if (gameMs !== null) {
       // The game's clock set back (#382's re-review): the wait starts again from it, so it can't stretch.
@@ -783,8 +883,16 @@ export class LevellingRule {
     }
     const waitsForIncome =
       awaiting && gameMs !== null && gameMs - (this.#incomeAwaitedSinceGameMs ?? gameMs) < LEVELLING_INCOME_WAIT_MS;
+    // The wait begun: stored as levelling's look (#432), with no estimate, as none is made while money waits.
+    if (waitsForIncome && !awaitedBefore) {
+      this.#emit({ type: LEVELLING_INCOME_AWAITED_EVENT_KIND, atMs: inputs.nowMs ?? 0, detail: INCOME_AWAITED_LINE });
+    }
     const choice = installHeld ? "install" : waitsForIncome ? "money" : chooseLevelling(estimates, this.#mode);
-    if (choice !== this.#mode) this.#switch(choice, inputs, estimates, figures, null, plan, batch);
+    if (choice !== this.#mode) {
+      this.#switch(choice, inputs, estimates, figures, null, plan, batch);
+      // A choice (#432): the install's cycle marked, or the mark cleared.
+      this.#installChosenIn = choice === "install" ? this.#lastAugReset : null;
+    }
     // The run report's hopeless check (#410), the same function and level-only time: the World Daemon's alert.
     const hopeless = levellingHopelessFailure(
       this.#mode,
@@ -800,7 +908,7 @@ export class LevellingRule {
       fit: this.#fit,
       lines: [
         ...this.#lines(estimates, target?.hostname ?? null, figures, inputs, plan),
-        ...(waitsForIncome ? ["  money waits for (d)'s income: none measured yet (5 min at most, #382)"] : []),
+        ...(waitsForIncome ? [`  ${INCOME_AWAITED_LINE}`] : []),
       ],
       hopeless,
       ...(waitsForIncome

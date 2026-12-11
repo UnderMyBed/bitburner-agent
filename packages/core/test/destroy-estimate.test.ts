@@ -164,6 +164,34 @@ describe("each term's cases (#360)", () => {
     ).toMatchObject({ ms: 419 * MINUTE, atLeast: false });
   });
 
+  test("D after a levelling install (#432): levelling's estimate at the multipliers held, not the prior; its choice first", () => {
+    const installed = { redPillInstalled: true, prior: BN1_2 };
+    // BN4.3's 09:18:21 install: the prior (BN4.2's 8 h 1 min) where levelling's own estimate, 7,813 s, was to hand.
+    expect(destroyEstimate(inputs(720, 38, { ...installed, levelAfterInstallMs: 7_813_000 })).terms[2]).toMatchObject({
+      ms: 7_813_000,
+      atLeast: false,
+      label: "either way",
+      source: expect.stringMatching(/^levelling's estimate after the install \(#432\)/),
+    });
+    // Levelling's choice, once made, is D; and before The Red Pill's install the figure isn't read (D from m's place).
+    expect(
+      destroyEstimate(inputs(720, 38, { ...installed, levellingMs: 9 * MINUTE, levelAfterInstallMs: 7_813_000 }))
+        .terms[2],
+    ).toMatchObject({ ms: 9 * MINUTE, source: "levelling's chosen candidate (#336)" });
+    expect(destroyEstimate(inputs(700, 37, { prior: BN1_2, levelAfterInstallMs: 7_813_000 })).terms[2]).toMatchObject({
+      ms: 3 * MINUTE,
+      source: "the prior's (BN1.2)",
+    });
+    // Not to hand (no snapshot of the cycle yet): the prior's, as before.
+    expect(destroyEstimate(inputs(720, 38, { ...installed, levelAfterInstallMs: null })).terms[2]).toMatchObject({
+      ms: 3 * MINUTE,
+    });
+    // Never (no rate): the estimate's never.
+    expect(
+      destroyEstimate(inputs(720, 38, { ...installed, levelAfterInstallMs: Number.POSITIVE_INFINITY })).never,
+    ).toBe(true);
+  });
+
   test("a term that's never (a rate of 0) makes the estimate never, its remaining infinite", () => {
     const hold = destroyEstimate(
       inputs(650, 37, { daedalus: "joined", holdEtaMs: Number.POSITIVE_INFINITY, prior: BN1_2 }),
