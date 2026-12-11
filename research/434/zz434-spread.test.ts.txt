@@ -429,6 +429,8 @@ interface Leg {
   seconds: number;
   gain: number;
   loss: number;
+  /** An attempt's own seconds (the leg's rest the rest of its time). */
+  attemptSeconds?: number;
 }
 interface TailPart {
   name: string;
@@ -459,7 +461,16 @@ function drawFrom(
     reference,
     keep,
     reads = [],
-  }: { seed: number; mean: boolean; snapEvery: number; reference: number; keep: number; reads?: readonly { chance: number }[] },
+    restRank = 0,
+  }: {
+    seed: number;
+    mean: boolean;
+    snapEvery: number;
+    reference: number;
+    keep: number;
+    reads?: readonly { chance: number }[];
+    restRank?: number;
+  },
 ) {
   // Every action's chance at each tail attempt's city (B4's for a non-Raid action), summed: the chance each would have.
   const allP = reads.map(() => 0);
@@ -587,12 +598,15 @@ function drawFrom(
     return { p, rank, diplomacy };
   };
   let at = 0;
+  // The legs' rank: each attempt's, and the rest's (Field Analysis's, `restRank` a second) over the leg's time not worked.
+  let legRank = 0;
   for (const leg of legs) {
     const n = Math.round(leg.attempts);
     for (let j = 0; j < n; j++) {
       to(at + ((j + 1) * leg.seconds) / Math.max(1, n));
-      attempt(leg.name, leg.chanceRead, leg.gain, leg.loss);
+      legRank += attempt(leg.name, leg.chanceRead, leg.gain, leg.loss).rank;
     }
+    legRank += restRank * Math.max(0, leg.seconds - n * (leg.attemptSeconds ?? 0));
     at += leg.seconds;
     to(at);
   }
@@ -630,7 +644,7 @@ function drawFrom(
     rec.diplomacy += r.diplomacy;
   }
   to(at + tailSeconds);
-  return { tail, snaps, tailStart, clock, allP, allN };
+  return { tail, snaps, tailStart, clock, allP, allN, legRank, legSeconds: legs.reduce((s, l) => s + l.seconds, 0) };
 }
 
 /**
@@ -790,7 +804,7 @@ describe("#434 instrument", () => {
      * convexity of B4's pick is the city's, the same for every action there); Raid left on the rule's own path (its own
      * drain of the city it works, which no uniform ratio prices). `bh`: the rule's priced Bounty Hunter chance in its mix.
      */
-    const ruleAt = (state: SixState, rank: number, horizon?: number, scale = 1) => {
+    const ruleAt = (state: SixState & { counts?: Record<string, number>; clock?: number }, rank: number, horizon?: number, scale = 1) => {
       const cities: BladeburnerDriftCity[] = SIX.map((c, i) => ({
         name: c.name,
         population: state.pops[i] as number,
@@ -807,7 +821,9 @@ describe("#434 instrument", () => {
         if (a === null) return read;
         const c = driftedChance({ action: a, chance: read.chance[0] }, SIX[3] as BladeburnerDriftCity, there);
         const s = Math.min(1, read.name === "Raid" ? c : c * scale);
-        return { ...read, chance: [s, s] as [number, number] };
+        // The counts carried (#424's `stateInput`): the walk's where tracked, else regrown from the reading's.
+        const count = state.counts?.[read.name] ?? read.count + countGrowthPerSecond(a) * (state.clock ?? 0);
+        return { ...read, count, chance: [s, s] as [number, number] };
       });
       const base = { ...input, readings, drift: { cities, city: there.name } };
       const H = horizon ?? (bladeburnerDriftHorizon({ ...base, target: { rank, target: 2500 } }) as number);
@@ -830,10 +846,10 @@ describe("#434 instrument", () => {
       let meanMs = 0;
       for (let k = 0; k < K; k++) {
         let t = performance.now();
-        full.push(drawFrom(state, legs, parts, tailSeconds, { seed: seedOf(k), mean: false, snapEvery: SNAP, reference, keep, reads }));
+        full.push(drawFrom(state, legs, parts, tailSeconds, { seed: seedOf(k), mean: false, snapEvery: SNAP, reference, keep, reads, restRank: r0 }));
         fullMs += performance.now() - t;
         t = performance.now();
-        mean.push(drawFrom(state, legs, parts, tailSeconds, { seed: seedOf(k), mean: true, snapEvery: 0, reference, keep, reads }));
+        mean.push(drawFrom(state, legs, parts, tailSeconds, { seed: seedOf(k), mean: true, snapEvery: 0, reference, keep, reads, restRank: r0 }));
         meanMs += performance.now() - t;
       }
       // Each part's chance and Diplomacy an attempt, over the draws' attempts pooled; and each draw's own rate.
@@ -898,7 +914,7 @@ describe("#434 instrument", () => {
      * the estimator's): every non-Raid chance read scaled, the drift on (its Diplomacy, Raid's own path), each action
      * in the mix scaled again to its own until the mix settles (4 passes); those never in it at Bounty Hunter's scale.
      */
-    const ruleFit = (state: SixState, rank: number, H: number, chances: readonly number[]) => {
+    const ruleFit = (state: SixState & { counts?: Record<string, number>; clock?: number }, rank: number, H: number, chances: readonly number[]) => {
       const scales = new Map<string, number>();
       let fallback = 1;
       let out = { rate: Number.NaN, mixOf: "" };
@@ -919,7 +935,8 @@ describe("#434 instrument", () => {
           if (a === null) return read;
           const c = driftedChance({ action: a, chance: read.chance[0] }, SIX[3] as BladeburnerDriftCity, there);
           const s = Math.min(1, read.name === "Raid" ? c : c * (scales.get(read.name) ?? fallback));
-          return { ...read, chance: [s, s] as [number, number] };
+          const count = state.counts?.[read.name] ?? read.count + countGrowthPerSecond(a) * (state.clock ?? 0);
+          return { ...read, count, chance: [s, s] as [number, number] };
         });
         const m = bladeburnerTailMix({ ...input, readings, target, drift: { cities, city: there.name, horizonSeconds: H } });
         // Each part's Diplomacy an attempt as the rule prices it (#424's decomposition: worked = cycle − (rise − own)/r0).
@@ -1212,6 +1229,7 @@ describe("#434 instrument", () => {
           seconds,
           gain: way.gain,
           loss: way.loss,
+          attemptSeconds: way.seconds,
         });
         if (kind === "walks") {
           const w = walksOf.get(plan === chosen ? "Bounty Hunter first" : "Raid first") as ReturnType<typeof walkPlan>;
@@ -1260,6 +1278,7 @@ describe("#434 instrument", () => {
             { e: ReturnType<typeof estimates>; perFull: number[]; perMean: number[]; rule: number; B: number[]; legs: Leg[]; mixOf: string }
           >();
           const flatOf = new Map<string, { C: number[]; mixOf: string }>();
+          const times = new Map<string, { full: number[]; cand3: number[]; cand1: number; cand3C: number; cand1C: number }>();
           const t = performance.now();
           for (const [label, plan] of labels) {
             const legs = legsOf(plan, kind);
@@ -1272,8 +1291,26 @@ describe("#434 instrument", () => {
             if (where === "meanpath") priced = priceFrom(after.six, [], tailSeconds, (k) => DRAW_SEED + 104729 * 3 + 7919 * k, K);
             else priced = priceFrom(startState, legs, tailSeconds, (k) => DRAW_SEED + 104729 * 5 + 7919 * k, K);
             const e = estimates(priced);
-            const base = ruleAt(after.six, 0, tailSeconds);
-            const fits = [e.full, e.cand3, e.cand1].map((x) => ruleFit(after.six, 0, tailSeconds, x.all));
+            // The counts there as #424's diag carried them: the reading's, regrown over the legs, less the legs' attempts.
+            const counts = Object.fromEntries(
+              input.readings.map((read) => {
+                const a = bladeburnerLevelledAction(read.type, read.name);
+                const used = legs.reduce((s, l) => s + (l.name === read.name ? l.attempts : 0), 0);
+                return [read.name, a === null ? read.count : Math.max(0, read.count + countGrowthPerSecond(a) * spent - used)];
+              }),
+            );
+            const there = { ...after.six, counts };
+            const base = ruleAt(there, 0, tailSeconds);
+            const fits = [e.full, e.cand3, e.cand1].map((x) => ruleFit(there, 0, tailSeconds, x.all));
+            // Each draw's time to the target (the chain's legs drawn, then the tail at its rate; `chain` only).
+            const toTarget = (legRank: number, rate: number) => (spent + (60 * (target.target - target.rank - legRank)) / rate) / 60;
+            times.set(label, {
+              full: priced.draws.full.map((d, k) => toTarget(d.legRank, priced.full.perDraw[k] as number)),
+              cand3: priced.draws.mean.map((d, k) => toTarget(d.legRank, priced.mean.perDraw[k] as number)),
+              cand1: toTarget(meanOf(priced.draws.full.map((d) => d.legRank)).mean, e.cand1.A),
+              cand3C: toTarget(meanOf(priced.draws.mean.map((d) => d.legRank)).mean, ruleFlatAt(e.cand3.all).rate),
+              cand1C: toTarget(meanOf(priced.draws.full.map((d) => d.legRank)).mean, ruleFlatAt(e.cand1.all).rate),
+            });
             const B = fits.map((f) => f.rate);
             const flats = [e.full, e.cand3, e.cand1].map((x) => ruleFlatAt(x.all));
             flatOf.set(label, { C: flats.map((f) => f.rate), mixOf: flats.map((f) => f.mixOf).join(" | ") });
@@ -1307,6 +1344,14 @@ describe("#434 instrument", () => {
           console.log(
             `  the rule's linear programme at the mean path's state after the legs (its mix ${a.mixOf} / ${b.mixOf}): as it is ${a.rule.toFixed(4)} / ${b.rule.toFixed(4)} (${pct(a.rule, b.rule)}); each action in its mix at the game's draws' chance ${fa.toFixed(4)} / ${fb.toFixed(4)} (${pct(fa, fb)}); candidate 3's ${ca3.toFixed(4)} / ${cb3.toFixed(4)} (${pct(ca3, cb3)}); candidate 1's ${ca1.toFixed(4)} / ${cb1.toFixed(4)} (${pct(ca1, cb1)})`,
           );
+          if (where === "chain") {
+            const [ta, tb] = labels.map(([l]) => times.get(l)) as [NonNullable<ReturnType<typeof times.get>>, NonNullable<ReturnType<typeof times.get>>];
+            const gapOf = (x: number[], y: number[]) => fmt(y.map((v, k) => v - (x[k] as number)), 1);
+            console.log(
+              `  check 3's order (each draw's legs, then the tail at its rate to ${target.target}; Raid first − Bounty Hunter first, the walks −50.7 ± 6.0 min): the game's draws ${meanOf(ta.full).mean.toFixed(1)} / ${meanOf(tb.full).mean.toFixed(1)}, ${gapOf(ta.full, tb.full)} min; candidate 3 ${meanOf(ta.cand3).mean.toFixed(1)} / ${meanOf(tb.cand3).mean.toFixed(1)}, ${gapOf(ta.cand3, tb.cand3)} min; candidate 1 ${ta.cand1.toFixed(1)} / ${tb.cand1.toFixed(1)}, ${(tb.cand1 - ta.cand1).toFixed(1)} min; ` +
+                `the tail at the rule's linear programme with no path: candidate 3 ${(tb.cand3C - ta.cand3C).toFixed(1)}, candidate 1 ${(tb.cand1C - ta.cand1C).toFixed(1)} min`,
+            );
+          }
           console.log(
             `  p: ${labels.map(([l]) => `${l} ${parts.map((p, k) => `${p.name} full ${(res.get(l)?.e.full.p[k] as number).toFixed(4)} c3 ${(res.get(l)?.e.cand3.p[k] as number).toFixed(4)} c1 ${(res.get(l)?.e.cand1.p[k] as number).toFixed(4)}`).join(", ")}`).join("; ")}`,
           );
