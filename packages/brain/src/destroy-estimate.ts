@@ -102,10 +102,10 @@ export const DESTROY_ROUTE_WAIT_MS = HACKING_EXP_WINDOW_MS + AUGMENTATION_SLOW_G
 /**
  * After a levelling install (#432), the longest the install's estimate waits for levelling's figure, online: the route
  * waits' bound, `DESTROY_ROUTE_WAIT_MS` (13 min), borrowed, not derived for this wait. The figure needs one medium
- * snapshot of the cycle with a levelling target rooted, every 10 s; in the store's three installs with The Red Pill
- * installed (2026-11-11 15:07:06, 2026-11-13 21:17:00, 2026-11-15 09:18:21) it was the new Agent's second, 10 s after
- * the cycle's first slow snapshot. So the bound matters only where the Agent roots none, and bounds how late the
- * install's row can come.
+ * snapshot of the cycle with a levelling target rooted, every 10 s; at the store's two installs of levelling's choice
+ * (2026-11-11 15:07:06, 2026-11-15 09:18:21) it was the new Agent's second, 10 s after the cycle's first slow snapshot
+ * (and at three of The Red Pill's own four; BN1.4's, 2026-11-08 22:31:08, rooted none within the minute). So the bound
+ * matters only where the Agent roots none, and bounds how late the install's row can come.
  */
 export const LEVEL_AFTER_INSTALL_WAIT_MS = DESTROY_ROUTE_WAIT_MS;
 

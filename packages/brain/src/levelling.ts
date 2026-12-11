@@ -368,9 +368,9 @@ export interface LevelAfterInstallInputs {
  *
  * Not yet, with why, while the cycle's figure isn't to hand: a snapshot missing (the controller's are cleared with the
  * Agent), the medium snapshot the old cycle's, or no levelling target rooted yet. The new Agent's first medium snapshot
- * has only home rooted, and it roots the network in its first seconds: in the store's three installs with The Red Pill
- * installed (2026-11-11 15:07:06, 2026-11-13 21:17:00, 2026-11-15 09:18:21) the next medium snapshot, 10 s on, had
- * it. Null where the cycle's snapshots can't make it: the player's hacking figures unread, the BitNode or its
+ * has only home rooted, and it roots the network in its first seconds: of the store's six installs with The Red Pill
+ * installed, the two of levelling's choice (2026-11-11 15:07:06, 2026-11-15 09:18:21) and three of The Red Pill's own
+ * had it at the next medium snapshot, 10 s on; BN1.4's own (2026-11-08 22:31:08) had none within the minute. Null where the cycle's snapshots can't make it: the player's hacking figures unread, the BitNode or its
  * Source-Files unread, or no candidate with a target rooted (no RAM). BN4.3's 09:18 install: not yet at the slow
  * snapshot (.664, only home rooted), 7,813 s at 09:18:31, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
  */
