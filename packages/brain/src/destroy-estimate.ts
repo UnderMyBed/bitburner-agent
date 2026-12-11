@@ -74,7 +74,7 @@ import {
 import { bitNodeLabel } from "./cycle-report.ts";
 import type { GangStallStretch } from "./gang-stalls.ts";
 import { formatDuration } from "./gap-report.ts";
-import { LEVELLING_CHOSEN_EVENT_KIND, type LevellingView } from "./levelling.ts";
+import { LEVEL_AFTER_INSTALL_NOT_YET, LEVELLING_CHOSEN_EVENT_KIND, type LevellingView } from "./levelling.ts";
 import type { Environment, StoredEvent, TelemetryStore } from "./telemetry-store.ts";
 import { HACKING_EXP_WINDOW_MS } from "./world-daemon.ts";
 
@@ -514,11 +514,12 @@ export interface DestroyEstimateInputs {
   levelFromMultipliers?: (() => number | null) | null;
   /**
    * D after a levelling install (#432, the levelling rule's `levelAfterInstallMsOf`): levelling's own estimate at the
-   * multipliers the install left, plus the re-root, ms, or null not to hand yet (no medium snapshot of the cycle);
-   * called only at an install's moment with The Red Pill installed, before levelling's choice in the cycle. Absent, none
-   * (the prior's D then, at once).
+   * multipliers the install left, plus the re-root, ms; `LEVEL_AFTER_INSTALL_NOT_YET` not to hand yet (no medium
+   * snapshot of the cycle: the estimate waits for it), null not to be made from the cycle's snapshots (the prior's D,
+   * at once). Called only at an install's moment with The Red Pill installed, before levelling's choice in the cycle.
+   * Absent, none (the prior's D then, at once).
    */
-  levelAfterInstall?: (() => number | null) | null;
+  levelAfterInstall?: (() => number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET) | null;
 }
 
 interface ResetFacts {
@@ -659,10 +660,14 @@ export class DestroyEstimateRule {
     const daedalus = factionReadingOf(inputs.slowData)?.state?.joined.find((faction) => faction.name === DAEDALUS);
     // Levelling's chosen candidate's estimate (#336), and (#432) its estimate after an install, read once an update.
     const levellingMs = levellingEstimateMs(inputs.levelling);
-    let afterInstallRead: { ms: number | null } | null = null;
+    let afterInstallRead: { ms: number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET } | null = null;
     const afterInstall = () => {
       afterInstallRead ??= { ms: inputs.levelAfterInstall?.() ?? null };
       return afterInstallRead.ms;
+    };
+    const afterInstallMs = () => {
+      const ms = afterInstall();
+      return ms === LEVEL_AFTER_INSTALL_NOT_YET ? null : ms;
     };
     // Each estimate to make: its moment, `late` (an install the brain saw late: down at it, its first slow snapshot
     // more than a slow gap after it), and in BN2 whether the gang had formed for it.
@@ -715,14 +720,15 @@ export class DestroyEstimateRule {
         note = { ...note, pending: waiting };
       } else moments.push({ moment, late, formed: formedBefore || formedNow });
     }
-    // After a levelling install (#432): the cycle's estimate waiting goes once levelling's figure is to hand (its
-    // estimate after the install, or its choice), or its bound is past (then with the prior's D, said in its source).
+    // After a levelling install (#432): the cycle's estimate waiting goes once the cycle's snapshots are to hand (with
+    // levelling's estimate after the install, or none to be made from them: the prior's D), levelling has chosen, or the
+    // bound is past (then with the prior's D, said in its source).
     let levelWaiting = false;
     if (route !== "blackOps" && redPillInstalled && note.pending !== null) {
       const { pending: waitingFor } = note;
       if (
         levellingMs !== null ||
-        afterInstall() !== null ||
+        afterInstall() !== LEVEL_AFTER_INSTALL_NOT_YET ||
         onlineMs - waitingFor.sinceOnlineMs >= DESTROY_ROUTE_WAIT_MS
       ) {
         moments.push({ moment: waitingFor.moment, late: waitingFor.late, formed: formedBefore || formedNow });
@@ -847,8 +853,8 @@ export class DestroyEstimateRule {
         // income yet and no donations: levelling mode's 2.5e9 h in BN4.3). The Red Pill installed, levelling's choice.
         levelFromMultipliersMs: priced ? (inputs.levelFromMultipliers?.() ?? null) : null,
         // After a levelling install (#432), before levelling's choice in the cycle: its own estimate at the multipliers
-        // held; null (not to hand within the wait, or the controller gives none), the prior's.
-        levelAfterInstallMs: redPillInstalled && moment === "install" && levellingMs === null ? afterInstall() : null,
+        // held; none (not to hand within the wait, not to be made, or the controller gives none), the prior's.
+        levelAfterInstallMs: redPillInstalled && moment === "install" && levellingMs === null ? afterInstallMs() : null,
         prior: note.prior,
         gang: route === "gang" ? destroyGangInputsOf(inputs.gang ?? null, formed, facts.lastAugReset) : null,
         blackOps: route === "blackOps" ? (inputs.blackOps ?? null) : null,

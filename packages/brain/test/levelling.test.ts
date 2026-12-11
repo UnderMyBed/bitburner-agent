@@ -48,6 +48,7 @@ import { HACK_LOOP_ENABLED_SETTING } from "../src/hack-loop.ts";
 import {
   describeEstimate,
   describeEstimates,
+  LEVEL_AFTER_INSTALL_NOT_YET,
   LEVELLING_CHOSEN_EVENT_KIND,
   LEVELLING_INCOME_WAIT_MS,
   LEVELLING_OFF_SHORTEST_FAILS_AFTER_MS,
@@ -313,10 +314,13 @@ describe("levelling mode's figures (#336)", () => {
 
   test("D after a levelling install (#432): levelling's least estimate from the experience held, plus the re-root", () => {
     const installedAt = 5 * MINUTE;
-    const at = (mediumGameTimeMs: number | null, more: { staticData?: StaticSnapshotData | null } = {}) =>
+    const at = (
+      mediumGameTimeMs: number | null,
+      more: { staticData?: StaticSnapshotData | null; mediumData?: MediumSnapshotData } = {},
+    ) =>
       levelAfterInstallMsOf({
         staticData: more.staticData === undefined ? STATIC : more.staticData,
-        mediumData: medium({ level: 1 }),
+        mediumData: more.mediumData ?? medium({ level: 1 }),
         mediumGameTimeMs,
         slowData: slow({ lastAugReset: installedAt }),
         hacking: BN1_HACKING,
@@ -328,10 +332,13 @@ describe("levelling mode's figures (#336)", () => {
       .level as number;
     expect(level).toBeGreaterThan(0);
     expect(at(installedAt + 10 * SECOND)).toBeCloseTo(LEVELLING_REROOT_MS + level * 1000, 3);
-    // A medium snapshot from before the install (the Agent's last before it): none, as its figures are the old cycle's.
-    expect(at(installedAt - 10 * SECOND)).toBeNull();
-    expect(at(null)).toBeNull();
-    expect(at(installedAt + 10 * SECOND, { staticData: null })).toBeNull();
+    // Not yet: a medium snapshot from before the install (the Agent's last before it: the old cycle's figures), or a
+    // snapshot missing (the controller's reset with the Agent at the install).
+    expect(at(installedAt - 10 * SECOND)).toBe(LEVEL_AFTER_INSTALL_NOT_YET);
+    expect(at(null)).toBe(LEVEL_AFTER_INSTALL_NOT_YET);
+    expect(at(installedAt + 10 * SECOND, { staticData: null })).toBe(LEVEL_AFTER_INSTALL_NOT_YET);
+    // The cycle's snapshots, but no candidate from them (no server rooted, no home RAM): none, not to wait for.
+    expect(at(installedAt + 10 * SECOND, { mediumData: { ...medium({ level: 1 }), servers: [] } })).toBeNull();
   });
 
   test("the estimates in words: hours to a tenth, past a million hours 3 figures (#355's review), never, none", () => {

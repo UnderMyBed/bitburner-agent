@@ -319,6 +319,9 @@ export function levellingInputsOf(
   };
 }
 
+/** `levelAfterInstallMsOf`'s answer while the cycle's snapshots aren't to hand (#432): the estimate waits for it. */
+export const LEVEL_AFTER_INSTALL_NOT_YET = "not yet";
+
 /** What `levelAfterInstallMsOf` reads: the controller's snapshots now, and the BitNode's hacking multipliers. */
 export interface LevelAfterInstallInputs {
   staticData: StaticSnapshotData | null;
@@ -336,16 +339,21 @@ export interface LevelAfterInstallInputs {
  * the install left, to w0r1d_d43m0n's level (`worldDaemonRequiredLevel`), plus its re-root (`LEVELLING_REROOT_MS`):
  * the rule's own estimate a couple of minutes on, once w0r1d_d43m0n is rooted again, which until then doesn't apply.
  * After an install the money's reset and A6 offers nothing yet, so (c) and (d) are none, (a)'s rate is measured afresh
- * (none yet) and (b)'s factor too (1, optimistic). Null where it can't be made: a snapshot missing, a medium snapshot
- * from before the install (the Agent's last before it: the old cycle's figures), or no candidate (no levelling target,
- * no RAM). BN4.3's 09:18 install: 7,813 s, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
+ * (none yet) and (b)'s factor too (1, optimistic). `LEVEL_AFTER_INSTALL_NOT_YET` while the cycle's snapshots aren't
+ * to hand: a snapshot missing, or a medium snapshot from before the install (the Agent's last before it: the old
+ * cycle's figures; after an install the Agent's first slow snapshot comes before its first medium one). Null where the
+ * cycle's snapshots can't make it: no levelling figures (BN2's gang route reads none), or no candidate (no levelling
+ * target, no RAM). BN4.3's 09:18 install: 7,813 s, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
  */
-export function levelAfterInstallMsOf(inputs: LevelAfterInstallInputs): number | null {
+export function levelAfterInstallMsOf(
+  inputs: LevelAfterInstallInputs,
+): number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET {
   const { staticData, mediumData, mediumGameTimeMs, slowData } = inputs;
   const info = slowData?.resetInfo;
   const lastAugReset = info?.lastAugReset;
-  if (!isFiniteNumber(mediumGameTimeMs) || !isFiniteNumber(lastAugReset) || mediumGameTimeMs < lastAugReset)
-    return null;
+  if (staticData === null || mediumData === null || !isFiniteNumber(mediumGameTimeMs) || !isFiniteNumber(lastAugReset))
+    return LEVEL_AFTER_INSTALL_NOT_YET;
+  if (mediumGameTimeMs < lastAugReset) return LEVEL_AFTER_INSTALL_NOT_YET;
   if (!isFiniteNumber(info?.currentNode) || typeof info.ownedSF !== "object" || info.ownedSF === null) return null;
   const figures = levellingFiguresOf(staticData, mediumData, slowData, inputs.hacking, inputs.homeAlsoKeptGb);
   if (figures === null) return null;

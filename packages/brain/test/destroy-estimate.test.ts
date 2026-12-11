@@ -44,7 +44,7 @@ import {
   type JudgedRow,
 } from "../src/destroy-estimate-report.ts";
 import type { GangStallStretch } from "../src/gang-stalls.ts";
-import type { LevellingView } from "../src/levelling.ts";
+import { LEVEL_AFTER_INSTALL_NOT_YET, type LevellingView } from "../src/levelling.ts";
 import { type SlowResetInfo, type StoredEvent, TelemetryStore } from "../src/telemetry-store.ts";
 import { WorldDaemonFold } from "../src/world-daemon-report.ts";
 
@@ -709,9 +709,9 @@ describe("the brain's rule (#360)", () => {
     expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 12_159_000, source: "levelling's chosen candidate (#336)" });
   });
 
-  test("after a levelling install (#432): the estimate waits for levelling's figure, D is it; past the bound, the prior", () => {
+  test("after a levelling install (#432): the estimate waits for levelling's figure, D is it; none to be made or past the bound, the prior", () => {
     const { rule, events, log } = ruleOf();
-    let figure: number | null = null;
+    let figure: number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET = LEVEL_AFTER_INSTALL_NOT_YET;
     let reads = 0;
     const at = (minute: number, aug: number, levelling?: number) =>
       rule.update({
@@ -750,10 +750,18 @@ describe("the brain's rule (#360)", () => {
     at(7, 2, 540);
     expect(reads).toBe(before);
     // An install whose figure never comes: the wait's bound (13 min online), then the prior's, said in its source.
-    figure = null;
-    for (let minute = 11; minute <= 25; minute++) at(minute, 10);
+    figure = LEVEL_AFTER_INSTALL_NOT_YET;
+    for (let minute = 11; minute <= 23; minute++) at(minute, 10);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling"]);
+    at(24, 10);
     expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install"]);
     expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 3 * MINUTE });
+    expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
+    // An install whose snapshots make none (BN2's gang route: no levelling figures): the prior's at once, no wait.
+    figure = null;
+    at(31, 30);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install", "install"]);
+    expect(events.at(-1)?.late).toBe(false);
     expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
   });
 

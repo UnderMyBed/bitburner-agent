@@ -101,7 +101,7 @@ test("BN4.3 (#432): D at levelling's first choice is (d)'s 12,159 s, and after t
   const update = (
     slow: Snapshot<SlowSnapshotData>,
     levelling: LevellingView,
-    levelAfterInstall?: () => number | null,
+    levelAfterInstall?: () => ReturnType<typeof levelAfterInstallMsOf>,
   ) =>
     rule.update({
       slowData: slow.data,
