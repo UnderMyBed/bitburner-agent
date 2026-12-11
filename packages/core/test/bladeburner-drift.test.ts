@@ -2120,7 +2120,7 @@ describe("the rule's order under walks of the game's draws (#418's ruling 2, che
     console.log(
       `check 3 (#421's ruling 6): ${verdict.kind}; the walks' gap ${minutes(gap)} min (3× its error ` +
         `${minutes(3 * error)}); the rule's loss ${minutes(verdict.loss)} min against the pin ` +
-        `${minutes(verdict.pin)} min (the known ${minutes(CHECK_THREE_KNOWN_LOSS)} and 3 errors; measured by #424, open in #434)`,
+        `${minutes(verdict.pin)} min (the known ${minutes(CHECK_THREE_KNOWN_LOSS)} and 3 errors; measured by #424 and #434, closed by measurement)`,
     );
     expect(verdict.pass, verdict.kind).toBe(true);
   });
@@ -2189,7 +2189,9 @@ function checkThreeVerdict({
   const pass = loss <= pin;
   return {
     pass,
-    kind: pass ? "the known loss pinned (#424's, open in #434)" : "the rule's loss past the known loss's pin",
+    kind: pass
+      ? "the known loss pinned (measured by #424 and #434, closed by measurement)"
+      : "the rule's loss past the known loss's pin",
     loss,
     pin,
   };
