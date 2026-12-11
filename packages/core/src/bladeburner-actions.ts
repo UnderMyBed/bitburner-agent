@@ -1662,7 +1662,8 @@ function fastestToTarget(
   // resting alone.
   const nextBest = new Map<string, BladeburnerRankStep | undefined>();
   // Its candidate, where there's one (the walks' chain, `nextOf`). Labelled: its count is the one read, its regrowth
-  // over the plan's own stretch left out (#421's ruling 4: moved to #424, never built there, now #434's).
+  // over the plan's own stretch left out (#421's ruling 4: moved to #424, never built there; #434 built it on `spread`,
+  // unmerged, closed by measurement).
   const nextPlans = new Map<string, PlanCandidate>();
   // Each plan's time with its own count then resting alone, solved once for every next-best search it's in.
   const counted = new Map<PlanCandidate, number>();

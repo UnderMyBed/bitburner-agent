@@ -1298,7 +1298,8 @@ describe("the rule's figures (#418): the attempts' bound, the city's drift, the 
   test("the chain by hand: the plan's count, its next-best's (`toTarget.next`) at its count read, then the tail", () => {
     // Check 3's reading: Raid first, then Bounty Hunter's count, then the tail. Bounty Hunter's count is the 20 read: its
     // regrowth over Raid's stretch is left out (#421's ruling 4: ruling 1's regrowth moved to #424, its cost three
-    // times the brain's update for a gain inside check 3's resolution; never built there, now #434's).
+    // times the brain's update for a gain inside check 3's resolution; never built there; #434 built it on `spread`,
+    // unmerged).
     const input = readAt(who);
     const target = { rank: 150, target: 2500 };
     const drift = { cities: SIX, city: "New Tokyo" };
@@ -2147,8 +2148,11 @@ interface CheckThreePick {
  * measurement (its ruling 3; `docs/architecture.md` §11): the stamina reserve moves both plans' biases alike, not their
  * difference (step 1, the error of the difference 70.0 min), and the tail priced at the state the mean path leaves
  * after the stretches inverts the tails' order (step 2, 202.5 min), on New Tokyo's mean chaos left past the threshold there, which the walks' B4 picks
- * realisation by realisation. The fix needs the six cities' spread, not a mean: #421's term 1, #434. Until then this
- * pin stands.
+ * realisation by realisation. The fix needed the six cities' spread, not a mean (#421's term 1): #434 built it on
+ * branch `spread` and closed by measurement (its rulings 3 and 4; `docs/architecture.md` §11): the spread tail passes
+ * its bar and takes Raid first, but each leg's Diplomacy keeps the priced gap past the walks' (the error of the
+ * difference 97.8 min against main's 70.7), and a truer tail can't bring BN6 under its bar (75.30 ± 0.53 h by the
+ * draws), so the live rule's step pricing stays as it is. A faster BN6 route is #436's research. This pin stands.
  */
 const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
 
@@ -2158,7 +2162,7 @@ const CHECK_THREE_KNOWN_LOSS = 50.7 * 60;
  * standard error): #418's bar. (b) Else the known loss, pinned, not excused: the rule's pick is main's at the same
  * reading (`CHECK_THREE_MAIN_PICK`: a different pick would be this PR's change), and the rule's loss (the walks' gap
  * the other way, max(0, −gap)) is at most the known one plus 3 errors of this gap (`CHECK_THREE_KNOWN_LOSS`: measured
- * by #424, its fix #434).
+ * by #424; #434, its fix by the six's spread, closed by measurement).
  */
 function checkThreeVerdict({
   gap,
