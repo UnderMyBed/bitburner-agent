@@ -1,0 +1,195 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-spread.test.ts > #434 instrument > check 3: the candidates' assumptions
+setup (0.0 s): horizon 76.39 h; the mix Bounty Hunter p_read 0.3178 30.00/h s 21.0; Retirement p_read 0.3973 20.84/h s 17.0; r0 0.2000; plans Bounty Hunter first / Raid first
+walks Bounty Hunter first: 1200 tails, rate 0.4971 ± 0.0018 (#424: 0.4971 / 0.5054); to target 4806.3 ± 17.9 min; the chain 28.0, 52.0 attempts, legs end 2 at 17.8, tail from 124.7 min; Bounty Hunter p 0.4986 ± 0.0026, Retirement p 0.6123 ± 0.0029 (2.6 s)
+walks Raid first: 1200 tails, rate 0.5054 ± 0.0018 (#424: 0.4971 / 0.5054); to target 4755.6 ± 17.6 min; the chain 30.8, 101.8 attempts, legs end 2 at 43.4, tail from 165.1 min; Bounty Hunter p 0.5109 ± 0.0027, Retirement p 0.6262 ± 0.0030 (3.0 s)
+c1 Bounty Hunter first: at the tail's start, the 15 pairs' correlation over 1200 walks: the factor mean -0.008, from -0.155 to 0.208; log population mean -0.029, from -0.145 to 0.191; chaos mean 0.005, from -0.052 to 0.074; within a city, log population with chaos 0.056, -0.006, -0.029, 0.290, 0.050, 0.042; New Tokyo's factor with Aevum 0.110, Chongqing 0.076, Sector-12 -0.024, Ishima 0.096, Volhaven 0.208
+c1 Bounty Hunter first: at the tail's start, B4's best (factor over the reading's New Tokyo): joint 0.8684, the marginals' 0.8869, 2.14% ± 0.12%; Bounty Hunter p joint 0.2760, marginals 0.2819; Retirement p joint 0.3450, marginals 0.3523
+c1 Bounty Hunter first: over the tail (the walks' marginals at each half hour since its start, pooled from the reading): B4's best joint 1.5460, the marginals' 1.5821 (2.33%; by hour 0 h 2.14%, 12 h -0.37%, 24 h 1.07%, 36 h 3.41%, 48 h 4.38%, 60 h 4.11%, 72 h 1.60%, 84 h -0.43%); Bounty Hunter p walked 0.4874, joint (half-hourly) 0.4876, marginals 0.4989; Retirement p walked 0.5998, joint (half-hourly) 0.6001, marginals 0.6135; the rate (the walks' accounting) at the walked p 0.4893, joint 0.4894, marginals 0.4973
+c3 Bounty Hunter first: the walks with the attempts at their mean (same events, 2.9 s): tail rate 0.4970 ± 0.0018 against the walks' 0.4971 ± 0.0018, walk by walk -0.0001 ± 0.0002; Bounty Hunter p 0.4988 ± 0.0026 against 0.4986 ± 0.0026, Retirement p 0.6123 ± 0.0029 against 0.6123 ± 0.0029; to target 4813.6 ± 17.2 against 4806.3 ± 17.9 min; the chain 28.0, 52.2, tail from 125.4 min
+c1 Raid first: at the tail's start, the 15 pairs' correlation over 1200 walks: the factor mean -0.055, from -0.136 to 0.012; log population mean -0.068, from -0.141 to -0.006; chaos mean -0.020, from -0.064 to 0.027; within a city, log population with chaos 0.032, 0.002, -0.008, 0.061, 0.061, 0.035; New Tokyo's factor with Aevum -0.052, Chongqing 0.002, Sector-12 -0.038, Ishima -0.072, Volhaven 0.012
+c1 Raid first: at the tail's start, B4's best (factor over the reading's New Tokyo): joint 0.9735, the marginals' 0.9693, -0.43% ± 0.11%; Bounty Hunter p joint 0.3094, marginals 0.3081; Retirement p joint 0.3867, marginals 0.3851
+c1 Raid first: over the tail (the walks' marginals at each half hour since its start, pooled from the reading): B4's best joint 1.5850, the marginals' 1.6227 (2.38%; by hour 0 h -0.43%, 12 h -0.32%, 24 h 1.15%, 36 h 3.27%, 48 h 4.54%, 60 h 4.29%, 72 h 1.63%, 84 h -0.75%); Bounty Hunter p walked 0.4991, joint (half-hourly) 0.4994, marginals 0.5112; Retirement p walked 0.6132, joint (half-hourly) 0.6136, marginals 0.6275; the rate (the walks' accounting) at the walked p 0.4973, joint 0.4975, marginals 0.5057
+c3 Raid first: the walks with the attempts at their mean (same events, 2.9 s): tail rate 0.5050 ± 0.0018 against the walks' 0.5054 ± 0.0018, walk by walk -0.0003 ± 0.0002; Bounty Hunter p 0.5105 ± 0.0027 against 0.5109 ± 0.0027, Retirement p 0.6258 ± 0.0030 against 0.6262 ± 0.0030; to target 4750.8 ± 17.0 against 4755.6 ± 17.6 min; the chain 30.5, 100.6, tail from 162.8 min
+order: the walks' Raid first − Bounty Hunter first -50.7 ± 6.0 min, tail 1.66%; candidate 3's walks -62.8 ± 2.1 min, tail 1.62%; the walks' accounting at the walked p 1.64%, joint 1.66%, candidate 1's marginals 1.70%
+states Bounty Hunter first: 1200 walks' tail starts, 16 draws each (226.4 s; a draw 1.8 ms the game's, 1.7 ms candidate 3's); the rule's mixes there Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 + Retirement 1 ×1086, Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 + Retirement 1 ×74, Bounty Hunter 1 + Retirement 1 → Tracking 1 + Bounty Hunter 1 ×40
+  walkedC: 0.5029 ± 0.0021
+  fullC: 0.5010 ± 0.0008
+  cand3C: 0.5010 ± 0.0008
+  cand1C: 0.5103 ± 0.0009
+  fullC-walked: 0.0039 ± 0.0022
+  cand3C-walked: 0.0039 ± 0.0022
+  cand1C-walked: 0.0132 ± 0.0022
+  cand1C-fullC: 0.0093 ± 0.0002
+  cand3bC: 0.5313 ± 0.0012
+  cand3bC-fullC: 0.0303 ± 0.0005
+  walked: 0.4971 ± 0.0018
+  rule: 0.4629 ± 0.0006
+  ruleFlat: 0.3828 ± 0.0019
+  rule's p Bounty Hunter: 0.4623 ± 0.0009
+  full: 0.4980 ± 0.0007
+  cand3: 0.4980 ± 0.0007
+  cand1: 0.5060 ± 0.0007
+  joint: 0.4975 ± 0.0007
+  walkedB: 0.4909 ± 0.0019
+  fullB: 0.4871 ± 0.0007
+  cand3B: 0.4871 ± 0.0007
+  cand1B: 0.4952 ± 0.0007
+  cand3-full: 0.0000 ± 0.0000
+  cand3b: 0.5117 ± 0.0008
+  cand3b-full: 0.0137 ± 0.0002
+  cand3b-walked: 0.0146 ± 0.0023
+  p Bounty Hunter cand3b: 0.5341 ± 0.0012
+  Diplomacy Bounty Hunter full: 0.0752 ± 0.0021
+  Diplomacy Bounty Hunter cand3b: 2.5112 ± 0.0244
+  p Retirement cand3b: 0.6440 ± 0.0013
+  Diplomacy Retirement full: 0.1273 ± 0.0030
+  Diplomacy Retirement cand3b: 3.4586 ± 0.0326
+  cand1-joint: 0.0085 ± 0.0002
+  cand1-full: 0.0080 ± 0.0002
+  full-walked: 0.0009 ± 0.0021
+  cand3-walked: 0.0009 ± 0.0021
+  cand1-walked: 0.0089 ± 0.0021
+  rule-walked: -0.0342 ± 0.0019
+  fullB-walked: -0.0100 ± 0.0021
+  cand3B-walked: -0.0100 ± 0.0021
+  cand1B-walked: -0.0019 ± 0.0021
+  cand3B-fullB: 0.0000 ± 0.0000
+  cand1B-fullB: 0.0081 ± 0.0002
+  p Bounty Hunter walked: 0.4986 ± 0.0026
+  p Bounty Hunter full: 0.5010 ± 0.0010
+  p Bounty Hunter cand3: 0.5011 ± 0.0010
+  p Bounty Hunter cand1: 0.5127 ± 0.0011
+  p Retirement walked: 0.6123 ± 0.0029
+  p Retirement full: 0.6115 ± 0.0011
+  p Retirement cand3: 0.6115 ± 0.0011
+  p Retirement cand1: 0.6249 ± 0.0011
+  sd full a draw: the sd 0.0690 (n 19200)
+  sd cand3 a draw: the sd 0.0690 (n 19200)
+states Raid first: 1200 walks' tail starts, 16 draws each (207.9 s; a draw 1.7 ms the game's, 1.6 ms candidate 3's); the rule's mixes there Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 + Retirement 1 ×768, Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 + Retirement 1 ×419, Bounty Hunter 1 + Retirement 1 → Tracking 1 + Bounty Hunter 1 ×13
+  walkedC: 0.5126 ± 0.0022
+  fullC: 0.5117 ± 0.0009
+  cand3C: 0.5117 ± 0.0009
+  cand1C: 0.5215 ± 0.0010
+  fullC-walked: 0.0063 ± 0.0023
+  cand3C-walked: 0.0063 ± 0.0023
+  cand1C-walked: 0.0161 ± 0.0023
+  cand1C-fullC: 0.0098 ± 0.0003
+  cand3bC: 0.5456 ± 0.0013
+  cand3bC-fullC: 0.0339 ± 0.0006
+  walked: 0.5054 ± 0.0018
+  rule: 0.4435 ± 0.0006
+  ruleFlat: 0.4852 ± 0.0033
+  rule's p Bounty Hunter: 0.4322 ± 0.0008
+  full: 0.5070 ± 0.0008
+  cand3: 0.5070 ± 0.0007
+  cand1: 0.5150 ± 0.0008
+  joint: 0.5065 ± 0.0007
+  walkedB: 0.5002 ± 0.0020
+  fullB: 0.4970 ± 0.0008
+  cand3B: 0.4970 ± 0.0008
+  cand1B: 0.5051 ± 0.0008
+  cand3-full: -0.0000 ± 0.0000
+  cand3b: 0.5217 ± 0.0008
+  cand3b-full: 0.0148 ± 0.0003
+  cand3b-walked: 0.0164 ± 0.0023
+  p Bounty Hunter cand3b: 0.5494 ± 0.0013
+  Diplomacy Bounty Hunter full: 0.0749 ± 0.0020
+  Diplomacy Bounty Hunter cand3b: 2.6215 ± 0.0261
+  p Retirement cand3b: 0.6609 ± 0.0014
+  Diplomacy Retirement full: 0.1293 ± 0.0030
+  Diplomacy Retirement cand3b: 3.6149 ± 0.0347
+  cand1-joint: 0.0085 ± 0.0002
+  cand1-full: 0.0081 ± 0.0002
+  full-walked: 0.0016 ± 0.0022
+  cand3-walked: 0.0016 ± 0.0022
+  cand1-walked: 0.0097 ± 0.0021
+  rule-walked: -0.0618 ± 0.0019
+  fullB-walked: -0.0083 ± 0.0022
+  cand3B-walked: -0.0083 ± 0.0022
+  cand1B-walked: -0.0003 ± 0.0022
+  cand3B-fullB: -0.0000 ± 0.0000
+  cand1B-fullB: 0.0080 ± 0.0002
+  p Bounty Hunter walked: 0.5109 ± 0.0027
+  p Bounty Hunter full: 0.5141 ± 0.0011
+  p Bounty Hunter cand3: 0.5141 ± 0.0011
+  p Bounty Hunter cand1: 0.5259 ± 0.0011
+  p Retirement walked: 0.6262 ± 0.0030
+  p Retirement full: 0.6264 ± 0.0012
+  p Retirement cand3: 0.6264 ± 0.0012
+  p Retirement cand1: 0.6398 ± 0.0012
+  sd full a draw: the sd 0.0694 (n 19200)
+  sd cand3 a draw: the sd 0.0694 (n 19200)
+states order walked: Bounty Hunter first 0.4971, Raid first 0.5054, Raid first 1.66%
+states order rule: Bounty Hunter first 0.4629, Raid first 0.4435, Raid first -4.19%
+states order ruleFlat: Bounty Hunter first 0.3828, Raid first 0.4852, Raid first 26.75%
+states order full: Bounty Hunter first 0.4980, Raid first 0.5070, Raid first 1.81%
+states order cand3: Bounty Hunter first 0.4980, Raid first 0.5070, Raid first 1.80%
+states order cand1: Bounty Hunter first 0.5060, Raid first 0.5150, Raid first 1.79%
+states order joint: Bounty Hunter first 0.4975, Raid first 0.5065, Raid first 1.82%
+states order walkedB: Bounty Hunter first 0.4909, Raid first 0.5002, Raid first 1.89%
+states order fullB: Bounty Hunter first 0.4871, Raid first 0.4970, Raid first 2.04%
+states order cand3B: Bounty Hunter first 0.4871, Raid first 0.4970, Raid first 2.03%
+states order cand1B: Bounty Hunter first 0.4952, Raid first 0.5051, Raid first 1.99%
+states order walkedC: Bounty Hunter first 0.5029, Raid first 0.5126, Raid first 1.92%
+states order fullC: Bounty Hunter first 0.5010, Raid first 0.5117, Raid first 2.14%
+states order cand3C: Bounty Hunter first 0.5010, Raid first 0.5117, Raid first 2.13%
+states order cand1C: Bounty Hunter first 0.5103, Raid first 0.5215, Raid first 2.18%
+meanpath priced (256 draws, common events across the plans, 2.9 s): legs Bounty Hunter first: Bounty Hunter 27.0 in 15.3 min, Raid 37.0 in 68.5 min; Raid first: Raid 29.0 in 37.6 min, Bounty Hunter 49.0 in 59.6 min
+  the walks' accounting: the game's draws 0.4910 / 0.4943 (0.67%, the difference 0.0033 ± 0.0001); candidate 3 0.4912 / 0.4943 (0.63%, 0.0031 ± 0.0002); candidate 1 0.4981 / 0.5016 (0.71%); the draws' joint off the snapshots 0.4901 / 0.4937 (0.73%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4911 / 0.4944 (0.67%); candidate 3's 0.4914 / 0.4944 (0.63%); candidate 1's 0.4982 / 0.5018 (0.71%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.4899 30.00/h Diplomacy 1.14 s + Retirement 1 p 0.6014 20.84/h Diplomacy 3.60 s | Bounty Hunter 1 p 0.4903 30.00/h Diplomacy 1.14 s + Retirement 1 p 0.6018 20.84/h Diplomacy 3.60 s | Bounty Hunter 1 p 0.5002 30.00/h Diplomacy 1.19 s + Retirement 1 p 0.6135 20.84/h Diplomacy 3.66 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.4947 30.00/h Diplomacy 5.99 s + Retirement 1 p 0.6069 20.84/h Diplomacy 7.25 s | Bounty Hunter 1 p 0.4947 30.00/h Diplomacy 5.99 s + Retirement 1 p 0.6070 20.84/h Diplomacy 7.25 s | Bounty Hunter 1 p 0.5053 30.00/h Diplomacy 6.01 s + Retirement 1 p 0.6193 20.84/h Diplomacy 7.30 s): as it is 0.4172 / 0.4074 (-2.34%); each action in its mix at the game's draws' chance 0.4851 / 0.4760 (-1.86%); candidate 3's 0.4853 / 0.4761 (-1.90%); candidate 1's 0.4920 / 0.4833 (-1.77%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.5012 / 0.5125 (2.24%, the difference 0.0112 ± 0.0014); less the game's draws 0.0102 / 0.0182; Diplomacy an attempt 1.97/2.83, 4.05/5.32 s against the game's draws' 0.04/0.07, 0.03/0.07 s
+  p: Bounty Hunter first Bounty Hunter full 0.4899 c3 0.4902 c1 0.5002, Retirement full 0.6014 c3 0.6018 c1 0.6135; Raid first Bounty Hunter full 0.4947 c3 0.4947 c1 0.5053, Retirement full 0.6069 c3 0.6070 c1 0.6193
+  a draw's sd: the game's 0.0655 / 0.0657, the difference 0.0023; candidate 3's 0.0656 / 0.0658, the difference 0.0031; candidate 3's draws to the walks' error 0.0018: 1335, to the difference's 0.0025: 2
+chain priced (512 draws, common events across the plans, 5.4 s): legs Bounty Hunter first: Bounty Hunter 27.0 in 15.3 min, Raid 37.0 in 68.5 min; Raid first: Raid 29.0 in 37.6 min, Bounty Hunter 49.0 in 59.6 min
+  the walks' accounting: the game's draws 0.4992 / 0.5028 (0.72%, the difference 0.0036 ± 0.0002); candidate 3 0.4993 / 0.5028 (0.69%, 0.0035 ± 0.0002); candidate 1 0.5074 / 0.5112 (0.74%); the draws' joint off the snapshots 0.4984 / 0.5023 (0.78%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4994 / 0.5030 (0.72%); candidate 3's 0.4995 / 0.5030 (0.70%); candidate 1's 0.5076 / 0.5114 (0.75%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.5026 30.00/h Diplomacy 1.20 s + Retirement 1 p 0.6137 20.84/h Diplomacy 3.67 s | Bounty Hunter 1 p 0.5027 30.00/h Diplomacy 1.20 s + Retirement 1 p 0.6139 20.84/h Diplomacy 3.67 s | Bounty Hunter 1 p 0.5144 30.00/h Diplomacy 1.26 s + Retirement 1 p 0.6277 20.84/h Diplomacy 3.74 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.5079 30.00/h Diplomacy 6.02 s + Retirement 1 p 0.6197 20.84/h Diplomacy 7.30 s | Bounty Hunter 1 p 0.5078 30.00/h Diplomacy 6.02 s + Retirement 1 p 0.6196 20.84/h Diplomacy 7.30 s | Bounty Hunter 1 p 0.5200 30.00/h Diplomacy 6.04 s + Retirement 1 p 0.6338 20.84/h Diplomacy 7.36 s): as it is 0.4172 / 0.4074 (-2.34%); each action in its mix at the game's draws' chance 0.4932 / 0.4846 (-1.75%); candidate 3's 0.4932 / 0.4845 (-1.77%); candidate 1's 0.5012 / 0.4928 (-1.67%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.5095 / 0.5192 (1.90%, the difference 0.0097 ± 0.0010); less the game's draws 0.0103 / 0.0163; Diplomacy an attempt 2.04/2.83, 4.03/5.43 s against the game's draws' 0.05/0.10, 0.06/0.11 s
+  check 3's order (each draw's legs, then the tail at its rate to 2500; Raid first − Bounty Hunter first, the walks −50.7 ± 6.0 min): the game's draws 4804.4 / 4782.0, -22.4 ± 9.6 min; candidate 3 4795.3 / 4773.0, -22.3 ± 1.6 min; candidate 3b -72.7 ± 8.3 min; candidate 1 4633.9 / 4612.0, -21.9 min; the tail at the rule's linear programme with no path: candidate 3 -21.4, candidate 1 -22.1 min
+  p: Bounty Hunter first Bounty Hunter full 0.5027 c3 0.5027 c1 0.5144, Retirement full 0.6137 c3 0.6138 c1 0.6277; Raid first Bounty Hunter full 0.5079 c3 0.5078 c1 0.5200, Retirement full 0.6197 c3 0.6195 c1 0.6338
+  a draw's sd: the game's 0.0711 / 0.0716, the difference 0.0044; candidate 3's 0.0712 / 0.0716, the difference 0.0038; candidate 3's draws to the walks' error 0.0018: 1582, to the difference's 0.0025: 3
+meanpath regrown (256 draws, common events across the plans, 2.7 s): legs Bounty Hunter first: Bounty Hunter 27.0 in 15.3 min, Raid 45.0 in 83.3 min; Raid first: Raid 29.0 in 37.6 min, Bounty Hunter 97.0 in 117.9 min
+  the walks' accounting: the game's draws 0.4889 / 0.4962 (1.50%, the difference 0.0073 ± 0.0002); candidate 3 0.4890 / 0.4964 (1.51%, 0.0074 ± 0.0002); candidate 1 0.4963 / 0.5035 (1.47%); the draws' joint off the snapshots 0.4883 / 0.4956 (1.50%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4890 / 0.4964 (1.50%); candidate 3's 0.4891 / 0.4965 (1.51%); candidate 1's 0.4964 / 0.5037 (1.47%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.4869 30.00/h Diplomacy 1.11 s + Retirement 1 p 0.5979 20.84/h Diplomacy 3.56 s | Bounty Hunter 1 p 0.4870 30.00/h Diplomacy 1.11 s + Retirement 1 p 0.5981 20.84/h Diplomacy 3.56 s | Bounty Hunter 1 p 0.4975 30.00/h Diplomacy 1.16 s + Retirement 1 p 0.6104 20.84/h Diplomacy 3.63 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.4975 30.00/h Diplomacy 6.05 s + Retirement 1 p 0.6102 20.84/h Diplomacy 7.22 s | Bounty Hunter 1 p 0.4977 30.00/h Diplomacy 6.05 s + Retirement 1 p 0.6104 20.84/h Diplomacy 7.22 s | Bounty Hunter 1 p 0.5080 30.00/h Diplomacy 6.07 s + Retirement 1 p 0.6225 20.84/h Diplomacy 7.26 s): as it is 0.4137 / 0.4085 (-1.28%); each action in its mix at the game's draws' chance 0.4831 / 0.4779 (-1.06%); candidate 3's 0.4831 / 0.4781 (-1.05%); candidate 1's 0.4903 / 0.4851 (-1.04%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.4987 / 0.5142 (3.11%, the difference 0.0155 ± 0.0014); less the game's draws 0.0098 / 0.0180; Diplomacy an attempt 1.96/2.66, 4.06/5.36 s against the game's draws' 0.03/0.07, 0.03/0.07 s
+  p: Bounty Hunter first Bounty Hunter full 0.4869 c3 0.4870 c1 0.4975, Retirement full 0.5980 c3 0.5981 c1 0.6104; Raid first Bounty Hunter full 0.4975 c3 0.4977 c1 0.5080, Retirement full 0.6102 c3 0.6104 c1 0.6225
+  a draw's sd: the game's 0.0654 / 0.0658, the difference 0.0032; candidate 3's 0.0654 / 0.0659, the difference 0.0037; candidate 3's draws to the walks' error 0.0018: 1340, to the difference's 0.0025: 3
+chain regrown (512 draws, common events across the plans, 5.3 s): legs Bounty Hunter first: Bounty Hunter 27.0 in 15.3 min, Raid 45.0 in 83.3 min; Raid first: Raid 29.0 in 37.6 min, Bounty Hunter 97.0 in 117.9 min
+  the walks' accounting: the game's draws 0.4969 / 0.5047 (1.56%, the difference 0.0078 ± 0.0002); candidate 3 0.4969 / 0.5048 (1.58%, 0.0079 ± 0.0002); candidate 1 0.5054 / 0.5132 (1.56%); the draws' joint off the snapshots 0.4964 / 0.5041 (1.56%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4971 / 0.5049 (1.57%); candidate 3's 0.4971 / 0.5050 (1.58%); candidate 1's 0.5056 / 0.5134 (1.56%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.4993 30.00/h Diplomacy 1.17 s + Retirement 1 p 0.6100 20.84/h Diplomacy 3.63 s | Bounty Hunter 1 p 0.4993 30.00/h Diplomacy 1.17 s + Retirement 1 p 0.6099 20.84/h Diplomacy 3.62 s | Bounty Hunter 1 p 0.5114 30.00/h Diplomacy 1.23 s + Retirement 1 p 0.6243 20.84/h Diplomacy 3.70 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.5106 30.00/h Diplomacy 6.08 s + Retirement 1 p 0.6229 20.84/h Diplomacy 7.26 s | Bounty Hunter 1 p 0.5107 30.00/h Diplomacy 6.08 s + Retirement 1 p 0.6230 20.84/h Diplomacy 7.26 s | Bounty Hunter 1 p 0.5229 30.00/h Diplomacy 6.10 s + Retirement 1 p 0.6373 20.84/h Diplomacy 7.32 s): as it is 0.4137 / 0.4085 (-1.28%); each action in its mix at the game's draws' chance 0.4910 / 0.4864 (-0.94%); candidate 3's 0.4910 / 0.4864 (-0.92%); candidate 1's 0.4992 / 0.4948 (-0.89%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.5068 / 0.5213 (2.88%, the difference 0.0146 ± 0.0010); less the game's draws 0.0098 / 0.0166; Diplomacy an attempt 1.98/2.77, 4.06/5.45 s against the game's draws' 0.05/0.09, 0.06/0.10 s
+  check 3's order (each draw's legs, then the tail at its rate to 2500; Raid first − Bounty Hunter first, the walks −50.7 ± 6.0 min): the game's draws 4835.4 / 4781.0, -54.4 ± 10.3 min; candidate 3 4820.6 / 4771.2, -49.4 ± 1.9 min; candidate 3b -100.2 ± 8.4 min; candidate 1 4661.7 / 4610.9, -50.8 min; the tail at the rule's linear programme with no path: candidate 3 -47.8, candidate 1 -50.9 min
+  p: Bounty Hunter first Bounty Hunter full 0.4993 c3 0.4992 c1 0.5114, Retirement full 0.6101 c3 0.6100 c1 0.6243; Raid first Bounty Hunter full 0.5106 c3 0.5107 c1 0.5229, Retirement full 0.6229 c3 0.6229 c1 0.6373
+  a draw's sd: the game's 0.0710 / 0.0724, the difference 0.0054; candidate 3's 0.0712 / 0.0725, the difference 0.0047; candidate 3's draws to the walks' error 0.0018: 1621, to the difference's 0.0025: 4
+meanpath walks (256 draws, common events across the plans, 2.7 s): legs Bounty Hunter first: Bounty Hunter 28.0 in 17.8 min, Raid 52.0 in 106.9 min; Raid first: Raid 30.8 in 43.4 min, Bounty Hunter 101.8 in 121.8 min
+  the walks' accounting: the game's draws 0.4873 / 0.4960 (1.80%, the difference 0.0088 ± 0.0002); candidate 3 0.4874 / 0.4962 (1.80%, 0.0088 ± 0.0002); candidate 1 0.4946 / 0.5035 (1.80%); the draws' joint off the snapshots 0.4866 / 0.4956 (1.85%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4874 / 0.4962 (1.80%); candidate 3's 0.4876 / 0.4963 (1.80%); candidate 1's 0.4948 / 0.5037 (1.80%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.4845 30.00/h Diplomacy 1.17 s + Retirement 1 p 0.5953 20.84/h Diplomacy 3.57 s | Bounty Hunter 1 p 0.4848 30.00/h Diplomacy 1.18 s + Retirement 1 p 0.5955 20.84/h Diplomacy 3.57 s | Bounty Hunter 1 p 0.4951 30.00/h Diplomacy 1.22 s + Retirement 1 p 0.6078 20.84/h Diplomacy 3.63 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.4972 30.00/h Diplomacy 6.05 s + Retirement 1 p 0.6099 20.84/h Diplomacy 7.20 s | Bounty Hunter 1 p 0.4975 30.00/h Diplomacy 6.05 s + Retirement 1 p 0.6102 20.84/h Diplomacy 7.21 s | Bounty Hunter 1 p 0.5080 30.00/h Diplomacy 6.07 s + Retirement 1 p 0.6225 20.84/h Diplomacy 7.25 s): as it is 0.4119 / 0.4076 (-1.05%); each action in its mix at the game's draws' chance 0.4813 / 0.4778 (-0.74%); candidate 3's 0.4815 / 0.4779 (-0.74%); candidate 1's 0.4885 / 0.4852 (-0.69%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.4973 / 0.5139 (3.34%, the difference 0.0166 ± 0.0014); less the game's draws 0.0100 / 0.0178; Diplomacy an attempt 1.96/2.81, 4.06/5.36 s against the game's draws' 0.03/0.07, 0.03/0.07 s
+  p: Bounty Hunter first Bounty Hunter full 0.4845 c3 0.4848 c1 0.4951, Retirement full 0.5953 c3 0.5956 c1 0.6078; Raid first Bounty Hunter full 0.4972 c3 0.4974 c1 0.5080, Retirement full 0.6100 c3 0.6102 c1 0.6225
+  a draw's sd: the game's 0.0650 / 0.0657, the difference 0.0035; candidate 3's 0.0652 / 0.0658, the difference 0.0038; candidate 3's draws to the walks' error 0.0018: 1337, to the difference's 0.0025: 3
+chain walks (512 draws, common events across the plans, 5.4 s): legs Bounty Hunter first: Bounty Hunter 28.0 in 17.8 min, Raid 52.0 in 106.9 min; Raid first: Raid 30.8 in 43.4 min, Bounty Hunter 101.8 in 121.8 min
+  the walks' accounting: the game's draws 0.4952 / 0.5042 (1.82%, the difference 0.0090 ± 0.0003); candidate 3 0.4952 / 0.5042 (1.81%, 0.0090 ± 0.0002); candidate 1 0.5035 / 0.5129 (1.87%); the draws' joint off the snapshots 0.4945 / 0.5038 (1.88%)
+  the rule's linear programme with no path (Diplomacy 0, Raid out; mixes Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h / Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h | Bounty Hunter 1 30.00/h + Retirement 1 20.84/h): the game's draws' chances 0.4954 / 0.5044 (1.83%); candidate 3's 0.4954 / 0.5044 (1.81%); candidate 1's 0.5037 / 0.5132 (1.87%)
+  the rule's linear programme at the mean path's state after the legs (its mix Tracking 1 + Bounty Hunter 1 → Bounty Hunter 1 p 0.4967 30.00/h Diplomacy 1.23 s + Retirement 1 p 0.6072 20.84/h Diplomacy 3.63 s | Bounty Hunter 1 p 0.4968 30.00/h Diplomacy 1.23 s + Retirement 1 p 0.6072 20.84/h Diplomacy 3.63 s | Bounty Hunter 1 p 0.5087 30.00/h Diplomacy 1.29 s + Retirement 1 p 0.6214 20.84/h Diplomacy 3.71 s / Bounty Hunter 1 + Retirement 1 → Bounty Hunter 1 p 0.5099 30.00/h Diplomacy 6.08 s + Retirement 1 p 0.6221 20.84/h Diplomacy 7.25 s | Bounty Hunter 1 p 0.5099 30.00/h Diplomacy 6.08 s + Retirement 1 p 0.6221 20.84/h Diplomacy 7.25 s | Bounty Hunter 1 p 0.5225 30.00/h Diplomacy 6.10 s + Retirement 1 p 0.6368 20.84/h Diplomacy 7.31 s): as it is 0.4119 / 0.4076 (-1.05%); each action in its mix at the game's draws' chance 0.4891 / 0.4859 (-0.66%); candidate 3's 0.4892 / 0.4859 (-0.67%); candidate 1's 0.4973 / 0.4945 (-0.55%)
+  candidate 3b (the attempts' effects in the mean path's city): 0.5055 / 0.5209 (3.05%, the difference 0.0154 ± 0.0010); less the game's draws 0.0103 / 0.0167; Diplomacy an attempt 2.07/2.76, 4.07/5.52 s against the game's draws' 0.06/0.09, 0.06/0.10 s
+  check 3's order (each draw's legs, then the tail at its rate to 2500; Raid first − Bounty Hunter first, the walks −50.7 ± 6.0 min): the game's draws 4854.5 / 4786.8, -67.6 ± 9.8 min; candidate 3 4844.5 / 4778.5, -66.0 ± 2.2 min; candidate 3b -112.4 ± 8.2 min; candidate 1 4679.2 / 4614.1, -65.1 min; the tail at the rule's linear programme with no path: candidate 3 -64.0, candidate 1 -65.2 min
+  p: Bounty Hunter first Bounty Hunter full 0.4967 c3 0.4968 c1 0.5087, Retirement full 0.6072 c3 0.6073 c1 0.6214; Raid first Bounty Hunter full 0.5099 c3 0.5099 c1 0.5225, Retirement full 0.6221 c3 0.6221 c1 0.6368
+  a draw's sd: the game's 0.0711 / 0.0726, the difference 0.0058; candidate 3's 0.0713 / 0.0725, the difference 0.0053; candidate 3's draws to the walks' error 0.0018: 1621, to the difference's 0.0025: 5
+cost: candidate 1's grid step (a prototype), a path of 256 chunks: G 64 14.28 ms, G 128 22.82 ms, G 256 42.52 ms
+cost: the rule's path over 76.4 h: Bounty Hunter 2,300 attempts 0.73 ms, Raid 1,222 an attempt at a time 11.51 ms; a draw of the tail's mix over it, an attempt at a time: candidate 3's 1.20 ms, the game's 0.88 ms
+done in 473.1 s
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:01:26
+   Duration  473.81s (tests 100%)
+
+watchdog: done; node processes left from this run: 0

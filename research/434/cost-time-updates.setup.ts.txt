@@ -1,0 +1,61 @@
+// #434 phase 1 cost: #431's review-only timing hook (the brain's update, the refresh inside it), plus the time spent in
+// the drift's paths in each update where the tree's bladeburner-drift.ts is patched to count it (globalThis.__driftTiming).
+import { appendFileSync } from "node:fs";
+import { afterAll } from "vitest";
+
+const tree = process.env.REVIEW_TREE as string;
+const out = process.env.REVIEW_OUT as string;
+const { ControlChannel } = await import(`${tree}/packages/bridge/src/control-channel.ts`);
+type Timing = { ms: number; calls: number; raidMs: number; raidCalls: number; playedMs: number; playedCalls: number };
+const timing = () => (globalThis as { __driftTiming?: Timing }).__driftTiming;
+const times: number[] = [];
+const paths: { ms: number; calls: number; raidMs: number; playedMs: number }[] = [];
+const original = ControlChannel.prototype.subscribe;
+ControlChannel.prototype.subscribe = function (listener: (event: unknown) => void) {
+  if (!listener.toString().includes("lastEventAtMs")) return original.call(this, listener);
+  return original.call(this, (event: unknown) => {
+    const before = { ...(timing() ?? { ms: 0, calls: 0, raidMs: 0, raidCalls: 0, playedMs: 0, playedCalls: 0 }) };
+    const started = performance.now();
+    try {
+      return listener(event);
+    } finally {
+      times.push(performance.now() - started);
+      const after = timing();
+      paths.push(
+        after === undefined
+          ? { ms: 0, calls: 0, raidMs: 0, playedMs: 0 }
+          : {
+              ms: after.ms - before.ms,
+              calls: after.calls - before.calls,
+              raidMs: after.raidMs - before.raidMs,
+              playedMs: after.playedMs - before.playedMs,
+            },
+      );
+    }
+  });
+};
+
+afterAll(() => {
+  const sorted = [...times].sort((a, b) => b - a);
+  const sum = times.reduce((a, b) => a + b, 0);
+  const mean = (xs: number[]) => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length);
+  const sd = (xs: number[]) => {
+    const m = mean(xs);
+    return xs.length < 2 ? 0 : Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1));
+  };
+  const small = times.map((t, i) => ({ t, p: paths[i] })).filter((x) => x.t <= 1000);
+  const big = times.map((t, i) => ({ t, p: paths[i] })).filter((x) => x.t > 1000);
+  const tot = (xs: typeof small, f: (x: (typeof small)[number]) => number) => xs.reduce((s, x) => s + f(x), 0);
+  const line =
+    `${tree}: updates ${times.length}, total ${(sum / 1000).toFixed(2)} s, mean ${mean(times).toFixed(2)} ms; ` +
+    `under 1 s: ${small.length}, mean ${mean(small.map((x) => x.t)).toFixed(2)} ms (sd ${sd(small.map((x) => x.t)).toFixed(2)}, se ${(sd(small.map((x) => x.t)) / Math.sqrt(Math.max(1, small.length))).toFixed(2)}); ` +
+    `over 1 s (the refreshes): ${big.length}, total ${(tot(big, (x) => x.t) / 1000).toFixed(2)} s, largest ${Math.max(0, ...big.map((x) => x.t)).toFixed(0)} ms; ` +
+    `top 10 ${sorted
+      .slice(0, 10)
+      .map((t) => t.toFixed(0))
+      .join(", ")} ms; ` +
+    `drift paths: under 1 s ${(tot(small, (x) => x.p?.ms ?? 0) / Math.max(1, small.length)).toFixed(2)} ms an update (${(tot(small, (x) => x.p?.calls ?? 0) / Math.max(1, small.length)).toFixed(2)} paths, Raid with the moves ${(tot(small, (x) => x.p?.raidMs ?? 0) / Math.max(1, small.length)).toFixed(2)} ms, played ${(tot(small, (x) => x.p?.playedMs ?? 0) / Math.max(1, small.length)).toFixed(2)} ms; ${((100 * tot(small, (x) => x.p?.ms ?? 0)) / Math.max(1e-9, tot(small, (x) => x.t))).toFixed(1)}% of their time); ` +
+    `the refreshes ${big.map((x) => `${x.t.toFixed(0)} ms: paths ${(x.p?.ms ?? 0).toFixed(0)} ms in ${x.p?.calls ?? 0} (Raid ${(x.p?.raidMs ?? 0).toFixed(0)}, played ${(x.p?.playedMs ?? 0).toFixed(0)})`).join("; ")}`;
+  console.log(line);
+  appendFileSync(out, `${line}\n`);
+});
