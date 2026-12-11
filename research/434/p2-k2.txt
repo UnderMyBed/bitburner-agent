@@ -1,0 +1,18 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-p2.test.ts > #434 phase 2 > check 3 under the spread tail
+p2 setup: the rule's pick Raid 1 (Hyperbolic Regeneration Chamber) 5529.6 min, then Bounty Hunter (130 ms, the first solve); Bounty Hunter 1 (Field Analysis) 5683.0 min, then Raid; Raid 1 (Field Analysis) 5531.9 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5664.0 min, then Raid
+p2 the mean path's tail for every plan (draws 0, the regrowth in): the rule's pick Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Bounty Hunter 1 (Field Analysis) 5466.3 min, then Raid; Raid 1 (Field Analysis) 5468.3 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5471.2 min, then Raid
+p2 k 1: Bounty Hunter first less Raid first priced 147.3 min, its sd over 20 seed series 78.4 min (the walks' error 6.0); Retirement first less Raid first 135.6, sd 57.0; the rule picks Raid first in 19; 27 ms a solve
+p2 k 4: Bounty Hunter first less Raid first priced 148.9 min, its sd over 20 seed series 41.3 min (the walks' error 6.0); Retirement first less Raid first 142.1, sd 31.9; the rule picks Raid first in 19; 57 ms a solve
+p2 k 11: Bounty Hunter first less Raid first priced 150.7 min, its sd over 20 seed series 22.8 min (the walks' error 6.0); Retirement first less Raid first 139.4, sd 17.6; the rule picks Raid first in 20; 138 ms a solve
+p2 k 32: Bounty Hunter first less Raid first priced 143.1 min, its sd over 20 seed series 14.5 min (the walks' error 6.0); Retirement first less Raid first 133.4, sd 12.3; the rule picks Raid first in 20; 378 ms a solve
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:44:55
+   Duration  12.79s (tests 99%, import 1%)
+
+watchdog: done; node processes left from this run: 0
