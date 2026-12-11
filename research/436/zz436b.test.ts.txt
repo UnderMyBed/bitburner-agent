@@ -1,0 +1,595 @@
+// #436 instrument (analysis only, not in the tree's gates): BN6's (and BN7's) Black Ops route priced by the grown
+// estimate's own functions at each candidate's entry state. To run: copy to packages/core/test/zz436.test.ts, set
+// I436_PART (pilot, c1, c2, c3, c4, sens, bound, redpill). The helpers are bladeburner-growth.test.ts's (its startAt,
+// combatOf, combatAfter, personAt, inputAt, as #434's p4 instrument took them), with the person's intelligence, the
+// SF multipliers and preloaded skill levels as parameters. Every route: the six cities at 1e9, 50 communities, chaos 0,
+// Sector-12 worked (#434's p4 setup), rank 0, Typhoon next, the replays on the default seed series.
+import { appendFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { AUGMENTATIONS } from "../src/augmentation-data.ts";
+import { augmentationsSoldBy, purchaseSequenceCost } from "../src/augmentations.ts";
+import {
+  COMBAT_STATS,
+  type CombatPerson,
+  type CombatStat,
+  gymExpPerSecond,
+  skillExpFor,
+  skillLevelOf,
+} from "../src/bladeburner.ts";
+import {
+  actionSeconds,
+  actionStaminaCost,
+  actionSuccessChance,
+  BLADEBURNER_LEVELLED_ACTIONS,
+  type BladeburnerActionReading,
+  type BladeburnerPerson,
+  bladeburnerRankMultiplierOf,
+  countGrowthPerSecond,
+  maxStaminaOf,
+  staminaGainPerSecond,
+} from "../src/bladeburner-actions.ts";
+import { BLADEBURNER_BLACK_OPS, type BladeburnerBlackOp, blackOpSuccessChance } from "../src/bladeburner-black-ops.ts";
+import { blackOpsRouteGrownEstimate, blackOpsRouteOnSeries, blackOpsRouteTimelineOf } from "../src/bladeburner-growth.ts";
+import { bladeburnerReplaySeedOf } from "../src/bladeburner-replays.ts";
+import {
+  type BladeburnerInstallGain,
+  bladeburnerInstallGain,
+  bladeburnerPersonAfterInstall,
+  bladeburnerRebuildSeconds,
+} from "../src/bladeburner-installs.ts";
+import {
+  BLADEBURNER_RANK_SKILLS,
+  BLADEBURNER_SKILLS,
+  type BladeburnerSkillLevels,
+  bladeburnerSkillCost,
+  bladeburnerSkillCostMultiplierOf,
+  bladeburnerSkillMultsOf,
+} from "../src/bladeburner-skills.ts";
+
+const SF1_3 = 1.28;
+const CITY = { population: 1e9, communities: 50, chaos: 0 };
+const SIX = ["Aevum", "Chongqing", "Sector-12", "New Tokyo", "Ishima", "Volhaven"].map((name) => ({ name, ...CITY }));
+const TYPHOON = BLADEBURNER_BLACK_OPS[0] as BladeburnerBlackOp;
+const HOUR = 3600;
+const BAR = 2 * (27 * 3600 + 5 * 60);
+const h = (x: number) => (x / HOUR).toFixed(2);
+
+/** The combat figures at `combat` at level and experience multiplier `mult` (SF1.3's 1.28, times SF6's where given). */
+function combatOf(combat: number, mult: number): CombatPerson {
+  const each = (value: number) => Object.fromEntries(COMBAT_STATS.map((stat) => [stat, value]));
+  return {
+    skills: each(combat),
+    exp: each(skillExpFor(combat, mult)),
+    mults: Object.fromEntries(
+      COMBAT_STATS.flatMap((stat) => [
+        [stat, mult],
+        [`${stat}_exp`, mult],
+      ]),
+    ),
+  } as CombatPerson;
+}
+
+function combatAfter(combat: CombatPerson, gain: BladeburnerInstallGain, expScale: number): CombatPerson {
+  const mults = { ...combat.mults };
+  const exp = { ...combat.exp };
+  for (const stat of COMBAT_STATS) {
+    mults[stat] = combat.mults[stat] * gain.levels[stat];
+    mults[`${stat}_exp`] = combat.mults[`${stat}_exp`] * gain.exp[stat] * expScale;
+    exp[stat] = skillExpFor(combat.skills[stat], mults[stat]);
+  }
+  return { skills: { ...combat.skills }, exp, mults };
+}
+
+function personAt(
+  exp: Readonly<Record<CombatStat, number>>,
+  mult: number,
+  intelligence: number,
+  blade: number,
+): BladeburnerPerson {
+  const skills = { hacking: 100, charisma: 1, intelligence } as BladeburnerPerson["skills"];
+  for (const stat of COMBAT_STATS) skills[stat] = skillLevelOf(exp[stat], mult);
+  return {
+    skills,
+    mults: { bladeburner_success_chance: blade, bladeburner_max_stamina: blade, bladeburner_stamina_gain: blade },
+  };
+}
+
+function inputAt(who: BladeburnerPerson, levels: BladeburnerSkillLevels) {
+  const mults = bladeburnerSkillMultsOf(levels);
+  const readings: BladeburnerActionReading[] = BLADEBURNER_LEVELLED_ACTIONS.map((action) => {
+    const chance = actionSuccessChance(action, 1, who, { city: CITY, penalty: 1, skills: mults });
+    return { type: action.type, name: action.name, level: 1, maxLevel: 1, count: 20, chance: [chance, chance] };
+  });
+  const maxStamina = maxStaminaOf(who, 0, mults);
+  return { readings, person: who, stamina: maxStamina, maxStamina, rankMultiplier: 1, speed: 1, skills: { read: levels } };
+}
+
+const ROUTE_STATS = [...COMBAT_STATS, "bladeburner_success_chance", "bladeburner_max_stamina", "bladeburner_stamina_gain"];
+/** Every augmentation with a multiplier the route reads (B7's EVERY, bladeburner-growth.test.ts:694-706). */
+const EVERY_NAMES = Object.keys(AUGMENTATIONS).filter((name) => {
+  const { multipliers } = AUGMENTATIONS[name] as { multipliers: Record<string, number> };
+  return name !== "NeuroFlux Governor" && ROUTE_STATS.some((key) => (multipliers[key] ?? 1) > 1);
+});
+const SHOP_NAMES = (bitNode: number) => augmentationsSoldBy("Bladeburners", bitNode, null);
+
+interface Case {
+  bitNode: 6 | 7;
+  combat?: number;
+  augs?: readonly string[];
+  neuroFlux?: number;
+  intelligence?: number;
+  /** SF6's level multiplier on the combat levels and experience (`SourceFile/applySourceFile.ts:93-108`). */
+  sf6?: number;
+  /** SF7's on Bladeburner's success, max stamina and regain (`applySourceFile.ts:110-121`). */
+  sf7?: number;
+  preload?: BladeburnerSkillLevels;
+  /** Points owed for the preload (spent before the route's own). */
+  debit?: number;
+  /** The actions' experience scaled (Hyperdrive's expGain, `Bladeburner.ts:720-733`), the route's only. */
+  expScale?: number;
+  rankScale?: number;
+  gainScale?: Partial<Record<"successChance" | "maxStamina" | "staminaGain" | "levels", number>>;
+  replays?: number;
+}
+
+function priced(c: Case) {
+  const t0 = performance.now();
+  const combat = c.combat ?? 100;
+  const mult = SF1_3 * (c.sf6 ?? 1);
+  const figures = combatOf(combat, mult);
+  const who = personAt(figures.exp, mult, c.intelligence ?? 0, c.sf7 ?? 1);
+  const levels = c.preload ?? {};
+  const read = inputAt(who, levels);
+  const rankMultiplier = (bladeburnerRankMultiplierOf(c.bitNode) as number) * (c.rankScale ?? 1);
+  const costMultiplier = bladeburnerSkillCostMultiplierOf(c.bitNode) as number;
+  const input = { ...read, rankMultiplier, drift: { cities: SIX, city: "Sector-12" } };
+  const chance = blackOpSuccessChance(TYPHOON, who, { penalty: 1, skills: bladeburnerSkillMultsOf(levels) });
+  const at = { rank: 0, next: TYPHOON, chanceRead: [chance, chance] as [number, number] };
+  const gain = bladeburnerInstallGain(c.neuroFlux ?? 0, c.augs ?? SHOP_NAMES(c.bitNode));
+  const s = c.gainScale ?? {};
+  gain.successChance *= s.successChance ?? 1;
+  gain.maxStamina *= s.maxStamina ?? 1;
+  gain.staminaGain *= s.staminaGain ?? 1;
+  for (const stat of COMBAT_STATS) gain.levels[stat] *= s.levels ?? 1;
+  const after = combatAfter(figures, gain, c.expScale ?? 1);
+  const training = bladeburnerRebuildSeconds(figures, { gain, fromZero: true }).seconds;
+  // The gym alternative (B1's `gymExpPerSecond`, Powerhouse Gym, one stat at a time): each stat's experience from 0.
+  const gymSeconds = COMBAT_STATS.reduce(
+    (sum, stat) =>
+      sum +
+      (combat <= 1
+        ? 0
+        : skillExpFor(combat, figures.mults[stat] * gain.levels[stat]) /
+          gymExpPerSecond("Powerhouse Gym", stat, combatAfter(figures, gain, 1))),
+    0,
+  );
+  const forecast = bladeburnerPersonAfterInstall(who, gain);
+  const route = blackOpsRouteGrownEstimate({ ...input, forecast }, at, {
+    combat: after,
+    costMultiplier,
+    points: -(c.debit ?? 0),
+    ...(c.replays === undefined ? {} : { replays: c.replays }),
+  });
+  const ms = performance.now() - t0;
+  const timeline = blackOpsRouteTimelineOf(route);
+  const kinds = { climb: 0, blackOp: 0, fixed: 0 };
+  // The climb's binding: count-bound time (an action at ≥98% of its count's regrowth), and the working share and the
+  // stamina used a second, with the person at the next Black Op's step's combat and skills (approximate, labelled).
+  let countBound = 0;
+  let working = 0;
+  let staminaUse = 0;
+  let regain = 0;
+  let climbTime = 0;
+  if (timeline !== null) {
+    let opIndex = 0;
+    for (const seg of timeline.segments) {
+      if (seg.kind === "blackOp") {
+        kinds.blackOp += seg.span;
+        opIndex += 1;
+        continue;
+      }
+      if (seg.kind === "fixed") {
+        kinds.fixed += seg.span;
+        continue;
+      }
+      kinds.climb += seg.dt;
+      const step = route.steps[Math.min(opIndex, route.steps.length - 1)];
+      if (step === undefined) continue;
+      const person: BladeburnerPerson = { ...forecast, skills: { ...forecast.skills, ...step.combat } };
+      const skills = bladeburnerSkillMultsOf(step.levels);
+      let w = 0;
+      let st = 0;
+      let bound = false;
+      for (const part of seg.parts) {
+        w += part.perSecond * actionSeconds(part.action, part.level, person, skills);
+        st += part.perSecond * actionStaminaCost(part.action, part.level);
+        if (part.perSecond >= 0.98 * countGrowthPerSecond(part.action)) bound = true;
+      }
+      const max = maxStaminaOf(person, 0, skills);
+      climbTime += seg.dt;
+      working += w * seg.dt;
+      staminaUse += st * seg.dt;
+      regain += staminaGainPerSecond(person, max, skills) * seg.dt;
+      if (bound) countBound += seg.dt;
+    }
+  }
+  const all = kinds.climb + kinds.blackOp + kinds.fixed;
+  const r = route.replays;
+  const last = route.steps.at(-1);
+  return {
+    training,
+    gymSeconds,
+    meanPath: route.meanPathSeconds as number,
+    replays: r?.used ? r.seconds : null,
+    replaysError: r?.used ? r.error : null,
+    declined: r?.declined ?? null,
+    total: training + route.seconds,
+    totalMean: training + (route.meanPathSeconds as number),
+    climb: kinds.climb,
+    blackOp: kinds.blackOp,
+    all,
+    countBound: climbTime > 0 ? countBound / climbTime : 0,
+    working: climbTime > 0 ? working / climbTime : 0,
+    staminaRatio: regain > 0 ? staminaUse / regain : 0,
+    lastLevels: last?.levels ?? {},
+    lastCombat: last?.combat ?? null,
+    ms,
+    route,
+  };
+}
+
+/**
+ * A what-if on the game's data, not the brain's code (labelled): each contract's and operation's count growth
+ * (`BladeburnerLevelledAction.growth`, read only by core's `countGrowthPerSecond`) times `scale`, plus `add` counts a
+ * second (each end of the range + 4,800 × add: the range is over 10 and 480 s), restored after.
+ */
+function withCounts<T>(scale: number, add: number, run: () => T): T {
+  const saved = BLADEBURNER_LEVELLED_ACTIONS.map((a) => a.growth);
+  try {
+    for (const a of BLADEBURNER_LEVELLED_ACTIONS)
+      (a as { growth: readonly [number, number] }).growth = [a.growth[0] * scale + 4800 * add, a.growth[1] * scale + 4800 * add];
+    return run();
+  } finally {
+    for (const [i, a] of BLADEBURNER_LEVELLED_ACTIONS.entries())
+      (a as { growth: readonly [number, number] }).growth = saved[i] as readonly [number, number];
+  }
+}
+
+function line(label: string, p: ReturnType<typeof priced>) {
+  const rep = p.replays === null ? `replays declined (${p.declined})` : `replays ${h(p.training + p.replays)} ± ${h(p.replaysError as number)} h`;
+  const routeAlone = p.total - p.training;
+  return (
+    `${label}: total ${h(p.total)} h [training ${h(p.training)} h (gym ${h(p.gymSeconds)} h); the route alone ${h(routeAlone)} h; mean path ${h(p.totalMean)} h; ${rep}]; ` +
+    `mean path's route: climb ${h(p.climb)} h (${((100 * p.climb) / p.all).toFixed(1)}%), Black Ops ${h(p.blackOp)} h; ` +
+    `climb count-bound ${(100 * p.countBound).toFixed(0)}%, working ${(100 * p.working).toFixed(0)}%, stamina use/regain ${p.staminaRatio.toFixed(2)}; ` +
+    `${p.total <= BAR ? "UNDER" : "over"} the bar (${(p.total / BAR).toFixed(2)}×); ${p.ms.toFixed(0)} ms`
+  );
+}
+
+const PART = process.env.I436_PART ?? "pilot";
+const out: string[] = [];
+const say = (s: string) => {
+  out.push(s);
+  console.log(s);
+  if (process.env.I436_OUT) appendFileSync(process.env.I436_OUT, `${s}\n`);
+};
+
+describe("#436", () => {
+  test(`part ${PART}`, () => {
+    if (PART === "pilot") {
+      for (const bitNode of [6, 7] as const) say(line(`BN${bitNode} baseline (combat 100, the shop)`, priced({ bitNode })));
+      const p = priced({ bitNode: 6 });
+      say(`BN6 baseline B3 levels at the last Black Op: ${JSON.stringify(p.lastLevels)}; combat there ${JSON.stringify(p.lastCombat)}`);
+    }
+    if (PART === "c1") {
+      for (const bitNode of [6, 7] as const)
+        for (const combat of [100, 150, 200, 300, 500, 1000, 2000])
+          say(line(`C1 BN${bitNode} combat ${combat}`, priced({ bitNode, combat })));
+    }
+    if (PART === "c2") {
+      // Each augmentation with a route multiplier beyond the shop, alone on top of it (BN6, combat 100).
+      const base = priced({ bitNode: 6, replays: 0 });
+      say(line("C2 BN6 the shop (mean path only)", base));
+      const shop = new Set(SHOP_NAMES(6));
+      const sellers = (name: string) => (AUGMENTATIONS[name]?.factions ?? []).join("/") || "none";
+      for (const name of EVERY_NAMES.filter((n) => !shop.has(n))) {
+        const p = priced({ bitNode: 6, augs: [...shop, name], replays: 0 });
+        const { multipliers, baseMoneyCost, baseRepCost } = AUGMENTATIONS[name] as {
+          multipliers: Record<string, number>;
+          baseMoneyCost: number;
+          baseRepCost: number;
+        };
+        const moved = ROUTE_STATS.filter((k) => (multipliers[k] ?? 1) !== 1).map((k) => `${k} ${multipliers[k]}`);
+        say(
+          `C2 +${name} [${moved.join(", ")}; $${(baseMoneyCost / 1e9).toFixed(3)}b, rep ${baseRepCost}; sold by ${sellers(name)}]: ` +
+            `saves ${h(base.totalMean - p.totalMean)} h by the mean path (training ${h(p.training)} h)`,
+        );
+      }
+      for (const bitNode of [6, 7] as const) {
+        say(line(`C2 BN${bitNode} EVERY (upper bound, prices not counted)`, priced({ bitNode, augs: EVERY_NAMES })));
+        for (const nf of [10, 30, 60])
+          say(line(`C2 BN${bitNode} the shop + NeuroFlux ${nf}`, priced({ bitNode, neuroFlux: nf })));
+        say(line(`C2 BN${bitNode} EVERY + NeuroFlux 60`, priced({ bitNode, augs: EVERY_NAMES, neuroFlux: 60 })));
+      }
+      // The shop's money in BN6 bought in one install at the game's price growth (core's purchaseSequenceCost).
+      const order = [...SHOP_NAMES(6)].sort(
+        (a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0),
+      );
+      const bm = { AugmentationMoneyCost: 1, AugmentationRepCost: 1 } as never;
+      try {
+        const cost = purchaseSequenceCost(order, { installed: {}, queued: [], sourceFile11Level: 0, bitNodeMultipliers: bm } as never);
+        say(`C2 the shop's 18 in one install, dearest first: $${(cost.money / 1e9).toFixed(1)}b`);
+      } catch (e) {
+        say(`C2 shop cost: ${(e as Error).message}`);
+      }
+    }
+    if (PART === "c3") {
+      for (const bitNode of [6, 7] as const) {
+        const cm = bladeburnerSkillCostMultiplierOf(bitNode) as number;
+        const base = priced({ bitNode });
+        say(line(`C3 BN${bitNode} B3 as is`, base));
+        say(`C3 BN${bitNode} B3's levels at the last Black Op: ${JSON.stringify(base.lastLevels)}`);
+        const overclock = BLADEBURNER_SKILLS.find((s) => s.name === "Overclock");
+        const hyper = BLADEBURNER_SKILLS.find((s) => s.name === "Hyperdrive");
+        for (const k of [10, 30, 60, 90]) {
+          const debit = bladeburnerSkillCost(overclock as never, 0, k, cm);
+          say(line(`C3 BN${bitNode} Overclock ${k} first (${debit} points owed)`, priced({ bitNode, preload: { Overclock: k }, debit })));
+        }
+        for (const k of [5, 10, 20]) {
+          const debit = bladeburnerSkillCost(hyper as never, 0, k, cm);
+          say(
+            line(
+              `C3 BN${bitNode} Hyperdrive ${k} first (${debit} points owed; the actions' experience ×${1 + k / 10})`,
+              priced({ bitNode, preload: { Hyperdrive: k }, debit, expScale: 1 + k / 10 }),
+            ),
+          );
+        }
+      }
+    }
+    if (PART === "c4") {
+      for (const bitNode of [6, 7] as const) {
+        for (const intelligence of [0, 100, 250, 500])
+          say(line(`C4 BN${bitNode} intelligence ${intelligence}`, priced({ bitNode, intelligence })));
+      }
+      // Later entries of the same BitNode: SF6.1-3 (combat ×1.08, ×1.12, ×1.14), and BN7 with SF6.3 and SF7.1-3.
+      for (const [sf6, label] of [
+        [1.08, "SF6.1"],
+        [1.12, "SF6.2"],
+        [1.14, "SF6.3"],
+      ] as const)
+        say(line(`C4 BN6 with ${label}`, priced({ bitNode: 6, sf6 })));
+      for (const [sf7, label] of [
+        [1.08, "SF7.1"],
+        [1.14, "SF7.3"],
+      ] as const)
+        say(line(`C4 BN7 with SF6.3 and ${label}`, priced({ bitNode: 7, sf6: 1.14, sf7 })));
+    }
+    if (PART === "sens") {
+      for (const bitNode of [6, 7] as const) {
+        const base = priced({ bitNode, replays: 0 });
+        say(line(`S BN${bitNode} base (mean path)`, base));
+        const variants: [string, Case][] = [
+          ["success chance ×1.1", { bitNode, gainScale: { successChance: 1.1 }, replays: 0 }],
+          ["stamina regain ×1.1", { bitNode, gainScale: { staminaGain: 1.1 }, replays: 0 }],
+          ["max stamina ×1.1", { bitNode, gainScale: { maxStamina: 1.1 }, replays: 0 }],
+          ["regain and max ×1.1", { bitNode, gainScale: { staminaGain: 1.1, maxStamina: 1.1 }, replays: 0 }],
+          ["combat levels ×1.1 (training's too)", { bitNode, gainScale: { levels: 1.1 }, replays: 0 }],
+          ["combat 110", { bitNode, combat: 110, replays: 0 }],
+          ["rank a success ×1.1", { bitNode, rankScale: 1.1, replays: 0 }],
+          ["action time ×0.9 (Overclock 10 free)", { bitNode, preload: { Overclock: 10 }, replays: 0 }],
+          ["actions' experience ×1.1", { bitNode, expScale: 1.1, replays: 0 }],
+          ["counts' growth ×1.1 (the game's data)", { bitNode, replays: 0 }],
+        ];
+        for (const [label, c] of variants) {
+          const p = label.startsWith("counts") ? withCounts(1.1, 0, () => priced(c)) : priced(c);
+          const el = Math.log(p.totalMean / base.totalMean) / Math.log(label.includes("0.9") ? 0.9 : 1.1);
+          say(`${line(`S BN${bitNode} ${label}`, p)}; elasticity of the route ${el.toFixed(3)}`);
+        }
+      }
+    }
+    if (PART === "c2b") {
+      // The augmentations a faction sells in BN6 (not the Church's, Stanek's; not IPvGO's or BigD's, sold by none), added
+      // to the shop greedily by the mean path's hours saved alone a $b, each prefix priced whole with its replays.
+      const shop = SHOP_NAMES(6);
+      const shopSet = new Set(shop);
+      const sold = EVERY_NAMES.filter((n) => {
+        const f = AUGMENTATIONS[n]?.factions ?? [];
+        return !shopSet.has(n) && f.length > 0 && !f.every((x) => x === "Church of the Machine God");
+      });
+      const base = priced({ bitNode: 6, replays: 0 }).totalMean;
+      const value = sold.map((n) => {
+        const saved = base - priced({ bitNode: 6, augs: [...shop, n], replays: 0 }).totalMean;
+        const money = AUGMENTATIONS[n]?.baseMoneyCost ?? Number.POSITIVE_INFINITY;
+        return { n, saved, money, rep: AUGMENTATIONS[n]?.baseRepCost ?? 0, perB: saved / (money / 1e9) };
+      });
+      value.sort((a, b) => b.perB - a.perB);
+      // Dearest first with each prerequisite before it (the game's rule), for the one-install price.
+      const ordered = (names: readonly string[]) => {
+        const left = [...names].sort((a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0));
+        const done: string[] = [];
+        while (left.length > 0) {
+          const i = left.findIndex((n) => (AUGMENTATIONS[n]?.prereqs ?? []).every((p) => done.includes(p) || !names.includes(p)));
+          done.push(...left.splice(i < 0 ? 0 : i, 1));
+        }
+        return done;
+      };
+      const oneInstall = (names: readonly string[]) =>
+        purchaseSequenceCost(ordered(names), {
+          installed: {},
+          queued: [],
+          sourceFile11Level: 0,
+          bitNodeMultipliers: { AugmentationMoneyCost: 1, AugmentationRepCost: 1 },
+        }).money;
+      say(`C2b the shop alone in one install (BN6's prices): $${(oneInstall(shop) / 1e9).toFixed(1)}b; Σ base $${(shop.reduce((s, n) => s + (AUGMENTATIONS[n]?.baseMoneyCost ?? 0), 0) / 1e9).toFixed(1)}b`);
+      const chosen: string[] = [];
+      for (const v of value) {
+        chosen.push(v.n);
+        const p = priced({ bitNode: 6, augs: [...shop, ...chosen] });
+        const sumBase = chosen.reduce((s, n) => s + (AUGMENTATIONS[n]?.baseMoneyCost ?? 0), 0);
+        const maxRep = Math.max(...chosen.map((n) => AUGMENTATIONS[n]?.baseRepCost ?? 0));
+        say(
+          `${line(`C2b +${v.n} (${v.saved.toFixed(0)} s alone, ${(v.perB / 3600).toFixed(2)} h a $b; ${chosen.length} beyond the shop, Σ base $${(sumBase / 1e9).toFixed(1)}b, most rep ${maxRep}; the shop and these in one install $${(oneInstall([...shop, ...chosen]) / 1e9).toExponential(2)}b)`, p)}`,
+        );
+      }
+    }
+    if (PART === "c3b") {
+      // B3's order changed by its own list (a what-if on the rule's data, labelled): each rank skill left out in turn,
+      // the rest bought as the rule buys them; and Overclock's time alone (90 levels free).
+      const list = BLADEBURNER_RANK_SKILLS as unknown as string[];
+      const saved = [...list];
+      try {
+        for (const bitNode of [6, 7] as const) {
+          say(line(`C3b BN${bitNode} Overclock 90 free (its time alone)`, priced({ bitNode, preload: { Overclock: 90 } })));
+          for (const skill of saved) {
+            if (bitNode === 7 && skill !== "Overclock") continue;
+            list.splice(0, list.length, ...saved.filter((x) => x !== skill));
+            const p = priced({ bitNode });
+            say(`${line(`C3b BN${bitNode} B3 without ${skill}`, p)}; B3's levels at the last Black Op ${JSON.stringify(p.lastLevels)}`);
+            list.splice(0, list.length, ...saved);
+          }
+        }
+      } finally {
+        list.splice(0, list.length, ...saved);
+      }
+    }
+    if (PART === "counts") {
+      for (const bitNode of [6, 7] as const) {
+        for (const k of [1.25, 1.5, 2])
+          say(line(`K BN${bitNode} counts' growth ×${k} (the game's data)`, withCounts(k, 0, () => priced({ bitNode }))));
+        // Sleeves on Infiltrate Synthoids (SF10): n of them add n^-0.5/2 to every count each 60 s each
+        // (`Bladeburner.ts:1253-1261`, `Sleeve/Work/SleeveInfiltrateWork.ts:7`, `:20-27`), so √n/2 a minute in all.
+        for (const n of [1, 3, 8])
+          say(line(`K BN${bitNode} ${n} sleeve(s) infiltrating (+${(Math.sqrt(n) / 2).toFixed(3)} counts a minute each)`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode }))));
+      }
+    }
+    if (PART === "sf10") {
+      // #436 phase 2 (ruling 1): the sleeves' counts wired into the estimate's own path. Run with
+      // zz436b.vitest.config.ts, whose transform adds to core's `countGrowthPerSecond` (the one function every count
+      // rate on the route reads: the tail's LP supply, the count horizon and the stock, bladeburner-actions.ts:1422,
+      // :1453, :1489) the sleeves' rate: n sleeves on Infiltrate Synthoids each add n^-0.5/2 to every count once a 60 s
+      // (`Bladeburner.ts:1253-1261`; `SleeveInfiltrateWork.ts:7`, `:20-27`: 60,000 ms / 200 ms a cycle, `Constants.ts:19`),
+      // so n·n^-0.5/2/60 = √n/120 a second; no stat, sync or shock in it. n = min(3, SF10) outside BN10
+      // (`SleeveCovenantPurchases.tsx:62-63`).
+      const g = globalThis as { __I436_SLEEVES?: number };
+      const tracking = BLADEBURNER_LEVELLED_ACTIONS[0] as (typeof BLADEBURNER_LEVELLED_ACTIONS)[number];
+      g.__I436_SLEEVES = 0;
+      const none = countGrowthPerSecond(tracking);
+      g.__I436_SLEEVES = 1;
+      const one = countGrowthPerSecond(tracking);
+      g.__I436_SLEEVES = 0;
+      say(`P the patch: Tracking's counts ${(none * 3600).toFixed(3)} an hour, with 1 sleeve ${(one * 3600).toFixed(3)}`);
+      expect(one - none).toBeCloseTo(1 / 120, 12);
+      for (const n of [1, 2, 3])
+        say(`P ${n} sleeve(s): +${((3600 * Math.sqrt(n)) / 120).toFixed(2)} counts an hour to each contract and operation; their own: ${BLADEBURNER_LEVELLED_ACTIONS.map((a) => `${a.name} ${(3600 * countGrowthPerSecond(a)).toFixed(2)}`).join(", ")}`);
+      const SERIES = Array.from({ length: 10 }, (_, k) => bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + k * 600_000));
+      const cases: [string, Case, number][] = [];
+      for (const n of [0, 1, 2, 3]) {
+        cases.push([`BN6 SF10.${n}, the shop`, { bitNode: 6 }, n]);
+        cases.push([`BN6 SF10.${n}, no install`, { bitNode: 6, augs: [] }, n]);
+        cases.push([`BN7 (SF6.3) SF10.${n}, the shop`, { bitNode: 7, sf6: 1.14 }, n]);
+      }
+      cases.push([`BN7 (SF6.3) SF10.3, no install`, { bitNode: 7, sf6: 1.14, augs: [] }, 3]);
+      for (const [label, c, n] of cases) {
+        g.__I436_SLEEVES = n;
+        let p: ReturnType<typeof priced>;
+        let onSeries: ReturnType<typeof blackOpsRouteOnSeries>[];
+        try {
+          p = priced(c);
+          onSeries = SERIES.map((seed) => blackOpsRouteOnSeries(p.route, seed));
+        } finally {
+          g.__I436_SLEEVES = 0;
+        }
+        const used = onSeries.filter((x) => x.replays?.used);
+        const fallbacks = onSeries.map((x) => x.replays?.replaysWithFallback ?? -1);
+        const span = used.length > 0 ? `${h(p.training + Math.min(...used.map((x) => x.seconds)))}–${h(p.training + Math.max(...used.map((x) => x.seconds)))} h` : "none";
+        // The data-raise (phase 1's `withCounts`) at the same case, for the comparison.
+        const raised = withCounts(1, n > 0 ? Math.sqrt(n) / 120 : 0, () => priced(c));
+        say(
+          `${line(`F ${label}`, p)}; the gate on 10 series: used on ${used.length}/10 (replays at the fallback ${fallbacks.join(",")}), used figures ${span}; ` +
+            `the data-raise: total ${h(raised.total)} h, mean path ${h(raised.totalMean)} h (differences ${(raised.total - p.total).toExponential(2)} s and ${(raised.totalMean - p.totalMean).toExponential(2)} s)`,
+        );
+      }
+    }
+    if (PART === "sf10min") {
+      // The least install under the bar with the sleeves (the patch on): every augmentation a faction sells in BN6
+      // that moves the route (the Bladeburners' shop's included but The Blade's Simulacrum, which moves none), each
+      // valued alone from no install by the mean path a $b of its base price, added greedily; each prefix priced whole
+      // with its replays; until 3 under the bar by 3 standard errors.
+      const g = globalThis as { __I436_SLEEVES?: number };
+      const pool = [...new Set([...SHOP_NAMES(6), ...EVERY_NAMES])].filter((n) => {
+        const f = AUGMENTATIONS[n]?.factions ?? [];
+        const { multipliers } = AUGMENTATIONS[n] as { multipliers: Record<string, number> };
+        return f.length > 0 && !f.every((x) => x === "Church of the Machine God") && ROUTE_STATS.some((k) => (multipliers[k] ?? 1) > 1);
+      });
+      for (const n of [1, 3]) {
+        g.__I436_SLEEVES = n;
+        try {
+          const base = priced({ bitNode: 6, augs: [], replays: 0 }).totalMean;
+          const value = pool
+            .map((a) => {
+              const saved = base - priced({ bitNode: 6, augs: [a], replays: 0 }).totalMean;
+              const money = AUGMENTATIONS[a]?.baseMoneyCost ?? Number.POSITIVE_INFINITY;
+              return { a, saved, perB: saved / (money / 1e9) };
+            })
+            .sort((x, y) => y.perB - x.perB);
+          const chosen: string[] = [];
+          let under = 0;
+          for (const v of value) {
+            chosen.push(v.a);
+            const p = priced({ bitNode: 6, augs: chosen });
+            const sumBase = chosen.reduce((s, x) => s + (AUGMENTATIONS[x]?.baseMoneyCost ?? 0), 0);
+            const maxRep = Math.max(...chosen.map((x) => AUGMENTATIONS[x]?.baseRepCost ?? 0));
+            say(`${line(`M SF10.${n} +${v.a} [${(AUGMENTATIONS[v.a]?.factions ?? []).slice(0, 3).join("/")}] (${chosen.length} in all, Σ base $${(sumBase / 1e9).toFixed(2)}b, most rep ${maxRep})`, p)}`);
+            const err = p.replaysError ?? 0;
+            if (p.replays !== null && p.total + 3 * err < BAR) under += 1;
+            if (under >= 3) break;
+          }
+        } finally {
+          g.__I436_SLEEVES = 0;
+        }
+      }
+    }
+    if (PART === "sleeves2") {
+      // Sleeves with no install at all (no shop: its money not needed), and BN7 at its later entry with the shop.
+      for (const n of [1, 3])
+        say(line(`K2 BN6 ${n} sleeve(s), no install`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 6, augs: [] }))));
+      for (const n of [3, 8])
+        say(line(`K2 BN7 ${n} sleeve(s), SF6.3, SF7.3, the shop`, withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14 }))));
+      say(line(`K2 BN6 no sleeve, no install (as is)`, priced({ bitNode: 6, augs: [] })));
+    }
+    if (PART === "redpill") {
+      // w0r1d_d43m0n: 3000 × WorldDaemonDifficulty (BN6 2, BN4 3; `Server/ServerHelpers.ts:383-385`), the level
+      // ⌊M·(32·ln(exp + 534.6) − 200)⌋ (core's skillExpFor), M the hacking level multiplier: BN6's 0.35 × SF1.3 1.28
+      // × SF5.1 1.08 × the augmentations' A, against BN4's 1 × 1.28 × A; the experience gained × HackExpGain (BN6 0.25,
+      // BN4 0.4; `BitNode/BitNode.tsx:633-661`, `:694-727`).
+      for (const A of [2, 4, 8, 16]) {
+        const six = skillExpFor(6000, 0.35 * 1.28 * 1.08 * A) / 0.25;
+        const four = skillExpFor(9000, 1.28 * A) / 0.4;
+        say(`R hacking multiplier from augmentations ×${A}: BN6's 6,000 needs ${six.toExponential(2)} raw experience, BN4's 9,000 ${four.toExponential(2)}: ×${(six / four).toExponential(2)}`);
+      }
+    }
+    if (PART === "bound") {
+      for (const [n, label] of [
+        [1, "SF10.1"],
+        [3, "SF10.3"],
+      ] as const)
+        say(
+          line(
+            `B BN7 ${n} sleeve(s) (${label}), SF6.3, SF7.3, EVERY`,
+            withCounts(1, Math.sqrt(n) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14, augs: EVERY_NAMES })),
+          ),
+        );
+      say(line(`B BN7 8 sleeves, SF6.3, SF7.3, EVERY + NeuroFlux 60, intelligence 500`, withCounts(1, Math.sqrt(8) / 120, () => priced({ bitNode: 7, sf6: 1.14, sf7: 1.14, augs: EVERY_NAMES, neuroFlux: 60, intelligence: 500 }))));
+      for (const bitNode of [6, 7] as const) {
+        for (const combat of [100, 300])
+          say(
+            line(
+              `B BN${bitNode} EVERY + NeuroFlux 60 + intelligence 500 + combat ${combat} (training counted)`,
+              priced({ bitNode, combat, augs: EVERY_NAMES, neuroFlux: 60, intelligence: 500 }),
+            ),
+          );
+      }
+    }
+    expect(out.length).toBeGreaterThan(0);
+  }, 1_500_000);
+});

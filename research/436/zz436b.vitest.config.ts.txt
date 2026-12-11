@@ -1,0 +1,28 @@
+// #436 phase 2 instrument's config (out of the tree's gates; committed as research/436/zz436b.vitest.config.ts.txt).
+// It loads core's own bladeburner-actions.ts with one line changed at load time: `countGrowthPerSecond` adds the
+// sleeves' Infiltrate Synthoids rate, n·n^-0.5/2 counts a 60 s (`Bladeburner/Bladeburner.ts:1253-1261`,
+// `PersonObjects/Sleeve/Work/SleeveInfiltrateWork.ts:7`, `:20-27`), n from `globalThis.__I436_SLEEVES` (0: unchanged).
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+const FROM = "return (action.growth[0] + action.growth[1]) / 2 / 10 / BLADEBURNER_CONSTANTS.actionCountGrowthPeriod;";
+const TO =
+  "const sleeves = (globalThis as { __I436_SLEEVES?: number }).__I436_SLEEVES ?? 0;\n" +
+  "  return (action.growth[0] + action.growth[1]) / 2 / 10 / BLADEBURNER_CONSTANTS.actionCountGrowthPeriod +\n" +
+  "    (sleeves > 0 ? (sleeves * (sleeves ** -0.5 / 2)) / 60 : 0);";
+
+export default defineConfig({
+  root: fileURLToPath(new URL("../../..", import.meta.url)),
+  plugins: [
+    {
+      name: "zz436-sleeve-counts",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.replace(/\\/g, "/").endsWith("packages/core/src/bladeburner-actions.ts")) return null;
+        if (!code.includes(FROM)) throw new Error("zz436b: countGrowthPerSecond's line not found");
+        return code.replace(FROM, TO);
+      },
+    },
+  ],
+  test: { include: ["packages/core/test/zz436b.test.ts"], testTimeout: 1_500_000 },
+});
