@@ -37,6 +37,7 @@ import {
   bladeburnerRebuildSeconds,
 } from "../src/bladeburner-installs.ts";
 import {
+  BLADEBURNER_RANK_SKILLS,
   BLADEBURNER_SKILLS,
   type BladeburnerSkillLevels,
   bladeburnerSkillCost,
@@ -427,6 +428,26 @@ describe("#436", () => {
         say(
           `${line(`C2b +${v.n} (${v.saved.toFixed(0)} s alone, ${(v.perB / 3600).toFixed(2)} h a $b; ${chosen.length} beyond the shop, Σ base $${(sumBase / 1e9).toFixed(1)}b, most rep ${maxRep}; the shop and these in one install $${(oneInstall([...shop, ...chosen]) / 1e9).toExponential(2)}b)`, p)}`,
         );
+      }
+    }
+    if (PART === "c3b") {
+      // B3's order changed by its own list (a what-if on the rule's data, labelled): each rank skill left out in turn,
+      // the rest bought as the rule buys them; and Overclock's time alone (90 levels free).
+      const list = BLADEBURNER_RANK_SKILLS as unknown as string[];
+      const saved = [...list];
+      try {
+        for (const bitNode of [6, 7] as const) {
+          say(line(`C3b BN${bitNode} Overclock 90 free (its time alone)`, priced({ bitNode, preload: { Overclock: 90 } })));
+          for (const skill of saved) {
+            if (bitNode === 7 && skill !== "Overclock") continue;
+            list.splice(0, list.length, ...saved.filter((x) => x !== skill));
+            const p = priced({ bitNode });
+            say(`${line(`C3b BN${bitNode} B3 without ${skill}`, p)}; B3's levels at the last Black Op ${JSON.stringify(p.lastLevels)}`);
+            list.splice(0, list.length, ...saved);
+          }
+        }
+      } finally {
+        list.splice(0, list.length, ...saved);
       }
     }
     if (PART === "counts") {
