@@ -384,6 +384,51 @@ describe("#436", () => {
         }
       }
     }
+    if (PART === "c2b") {
+      // The augmentations a faction sells in BN6 (not the Church's, Stanek's; not IPvGO's or BigD's, sold by none), added
+      // to the shop greedily by the mean path's hours saved alone a $b, each prefix priced whole with its replays.
+      const shop = SHOP_NAMES(6);
+      const shopSet = new Set(shop);
+      const sold = EVERY_NAMES.filter((n) => {
+        const f = AUGMENTATIONS[n]?.factions ?? [];
+        return !shopSet.has(n) && f.length > 0 && !f.every((x) => x === "Church of the Machine God");
+      });
+      const base = priced({ bitNode: 6, replays: 0 }).totalMean;
+      const value = sold.map((n) => {
+        const saved = base - priced({ bitNode: 6, augs: [...shop, n], replays: 0 }).totalMean;
+        const money = AUGMENTATIONS[n]?.baseMoneyCost ?? Number.POSITIVE_INFINITY;
+        return { n, saved, money, rep: AUGMENTATIONS[n]?.baseRepCost ?? 0, perB: saved / (money / 1e9) };
+      });
+      value.sort((a, b) => b.perB - a.perB);
+      // Dearest first with each prerequisite before it (the game's rule), for the one-install price.
+      const ordered = (names: readonly string[]) => {
+        const left = [...names].sort((a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0));
+        const done: string[] = [];
+        while (left.length > 0) {
+          const i = left.findIndex((n) => (AUGMENTATIONS[n]?.prereqs ?? []).every((p) => done.includes(p) || !names.includes(p)));
+          done.push(...left.splice(i < 0 ? 0 : i, 1));
+        }
+        return done;
+      };
+      const oneInstall = (names: readonly string[]) =>
+        purchaseSequenceCost(ordered(names), {
+          installed: {},
+          queued: [],
+          sourceFile11Level: 0,
+          bitNodeMultipliers: { AugmentationMoneyCost: 1, AugmentationRepCost: 1 },
+        }).money;
+      say(`C2b the shop alone in one install (BN6's prices): $${(oneInstall(shop) / 1e9).toFixed(1)}b; Σ base $${(shop.reduce((s, n) => s + (AUGMENTATIONS[n]?.baseMoneyCost ?? 0), 0) / 1e9).toFixed(1)}b`);
+      const chosen: string[] = [];
+      for (const v of value) {
+        chosen.push(v.n);
+        const p = priced({ bitNode: 6, augs: [...shop, ...chosen] });
+        const sumBase = chosen.reduce((s, n) => s + (AUGMENTATIONS[n]?.baseMoneyCost ?? 0), 0);
+        const maxRep = Math.max(...chosen.map((n) => AUGMENTATIONS[n]?.baseRepCost ?? 0));
+        say(
+          `${line(`C2b +${v.n} (${v.saved.toFixed(0)} s alone, ${(v.perB / 3600).toFixed(2)} h a $b; ${chosen.length} beyond the shop, Σ base $${(sumBase / 1e9).toFixed(1)}b, most rep ${maxRep}; the shop and these in one install $${(oneInstall([...shop, ...chosen]) / 1e9).toExponential(2)}b)`, p)}`,
+        );
+      }
+    }
     if (PART === "counts") {
       for (const bitNode of [6, 7] as const) {
         for (const k of [1.25, 1.5, 2])
