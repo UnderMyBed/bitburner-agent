@@ -1,0 +1,25 @@
+
+ RUN  v5.0.3 C:/Users/Matt/AppData/Local/Temp/claude/f9d10e1727648ecd/8fa44f8b-3eb6-48ce-9496-c91c002b8eb4/scratchpad/wt-gang
+
+stdout | packages/core/test/zz434-p2.test.ts > #434 phase 2 > check 3 under the spread tail
+p2 setup: the rule's pick Raid 1 (Hyperbolic Regeneration Chamber) 5501.9 min, then Bounty Hunter (111 ms, the first solve); Bounty Hunter 1 (Field Analysis) 5632.7 min, then Raid; Raid 1 (Field Analysis) 5502.2 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5628.3 min, then Raid
+p2 the mean path's tail for every plan (draws 0, the regrowth in): the rule's pick Bounty Hunter 1 (Field Analysis) 5463.0 min, then Raid; Bounty Hunter 1 (Field Analysis) 5463.0 min, then Raid; Raid 1 (Field Analysis) 5463.9 min, then Bounty Hunter; Retirement 1 (Field Analysis) 5466.0 min, then Raid
+p2 plans Bounty Hunter first: priced 5632.7 min (the mean path's tail 5463.0), walked 4806.3 ± 17.9 min, bias 826.4 min; the chain 28.0, 52.0
+p2 plans Raid first: priced 5502.2 min (the mean path's tail 5463.9), walked 4755.6 ± 17.6 min, bias 746.6 min; the chain 30.8, 101.8
+p2 plans Retirement first: priced 5628.3 min (the mean path's tail 5466.0), walked 4802.6 ± 17.8 min, bias 825.7 min; the chain 26.0, 49.7
+p2 plans: Bounty Hunter first less Raid first, walked 50.7 ± 6.0 min, priced 130.5 min (the mean path's tail -0.9); walks 7.8 s
+p2 k 4: Bounty Hunter first less Raid first priced 93.2 min, its sd over 20 seed series 24.5 min (the walks' error 6.0); Retirement first less Raid first 90.9, sd 22.7; the rule picks Raid first in 18; 48 ms a solve
+p2 states Bounty Hunter first: 1200 walks' tail starts, 4 draws each (2.8 s): the spread tail at the walks' mix 0.4964 ± 0.0011 rank a minute, the walks 0.4971 ± 0.0018, the difference -0.0007 ± 0.0023
+p2 states Raid first: 1200 walks' tail starts, 4 draws each (2.9 s): the spread tail at the walks' mix 0.5052 ± 0.0011 rank a minute, the walks 0.5054 ± 0.0018, the difference -0.0001 ± 0.0023
+p2 diag a draw's difference (Raid first less Bounty Hunter first, rank a minute): 0.0082 ± 0.0003, sd 0.0059; quantiles 1% -0.0026, 10% 0.0039, 50% 0.0074, 90% 0.0133, 99% 0.0274, min -0.0313, max 0.0550; the reading's sd 0.0730; about 10308 min a rank a minute at the mean path's level, so a draw's gap sd about 61 min and K for 6.0 min about 104
+p2 diag Bounty Hunter first: legs Bounty Hunter 27.0 in 15.3 min, Raid 45.0 in 83.3 min (98.6 min); the tail to the horizon 0.4984 (over the reading's 0.5177: ×0.9627), over a common 4422 min 0.4972, the reading's own over 4479 min 0.5158 (×0.9663); 512 draws
+p2 diag Raid first: legs Raid 29.0 in 37.6 min, Bounty Hunter 97.0 in 117.9 min (155.5 min); the tail to the horizon 0.5066 (over the reading's 0.5177: ×0.9786), over a common 4422 min 0.5066, the reading's own over 4422 min 0.5147 (×0.9843); 512 draws
+p2 diag Retirement first: legs Retirement 25.0 in 11.4 min, Raid 43.0 in 79.6 min (91.0 min); the tail to the horizon 0.4989 (over the reading's 0.5177: ×0.9637), over a common 4422 min 0.4976, the reading's own over 4486 min 0.5159 (×0.9670); 512 draws
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:48:02
+   Duration  19.18s (tests 99%)
+
+watchdog: done; node processes left from this run: 0

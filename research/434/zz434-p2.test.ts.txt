@@ -176,6 +176,9 @@ function walkPlan(
   const times: number[] = [];
   const names = [...new Set([...policy.chain, ...policy.tail.map((part) => part.way)].map((way) => way.action.name))];
   const chainMade = policy.chain.map(() => 0);
+  // #434 phase 2: each leg's Diplomacy seconds and resting seconds, summed over the walks.
+  const legDiplomacy = policy.chain.map(() => 0);
+  const legRest = policy.chain.map(() => 0);
   for (let walk = 0; walk < walks; walk++) {
     const events = seeded(seed + 7919 * walk);
     const random = seeded(seed + 7919 * walk + 104729);
@@ -318,6 +321,7 @@ function walkPlan(
         }
       }
       if (way === undefined) {
+        if (phase < policy.chain.length) legRest[phase] = (legRest[phase] as number) + 30;
         pass(30);
         rank += restRank * 30;
         continue;
@@ -406,6 +410,7 @@ function walkPlan(
       if ((chaos[city] as number) > 50) {
         const seconds = (60 * Math.log(50 / (chaos[city] as number))) / Math.log(keep);
         chaos[city] = 50;
+        if (phase < policy.chain.length) legDiplomacy[phase] = (legDiplomacy[phase] as number) + seconds;
         if (rec !== null) (rec.byName[way.action.name] as TailRecord["byName"][string]).diplomacy += seconds;
         pass(seconds);
       }
@@ -416,7 +421,14 @@ function walkPlan(
       records.push(rec);
     }
   }
-  return { times, ...meanOf(times), chain: chainMade.map((made) => made / walks), records };
+  return {
+    times,
+    ...meanOf(times),
+    chain: chainMade.map((made) => made / walks),
+    records,
+    legDiplomacy: legDiplomacy.map((x) => x / walks),
+    legRest: legRest.map((x) => x / walks),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -522,7 +534,7 @@ describe("#434 phase 2", () => {
         const plan = findFirst(plans, n) as (typeof plans)[number];
         const w = walkOf(n);
         console.log(
-          `p2 plans ${n} first: priced ${minutes(plan.toTarget?.seconds as number)} min (the mean path's tail ${minutes(findFirst(flat, n)?.toTarget?.seconds as number)}), walked ${minutes(w.mean)} ± ${minutes(w.error)} min, bias ${minutes((plan.toTarget?.seconds as number) - w.mean)} min; the chain ${w.chain.map((x) => x.toFixed(1)).join(", ")}`,
+          `p2 plans ${n} first: priced ${minutes(plan.toTarget?.seconds as number)} min (the mean path's tail ${minutes(findFirst(flat, n)?.toTarget?.seconds as number)}), walked ${minutes(w.mean)} ± ${minutes(w.error)} min, bias ${minutes((plan.toTarget?.seconds as number) - w.mean)} min; the walks' chain ${w.chain.map((x) => x.toFixed(1)).join(", ")} attempts, its legs ending at ${fmt(w.records.map((r) => (r.legEnds[0] as number) / 60), 1)} and ${fmt(w.records.map((r) => r.start.clock / 60), 1)} min (sd ${meanOf(w.records.map((r) => (r.legEnds[0] as number) / 60)).sd.toFixed(1)}, ${meanOf(w.records.map((r) => r.start.clock / 60)).sd.toFixed(1)}); the rule's stretches ${(plan.toTarget?.stretches ?? []).map((s) => `${s.attempts.toFixed(1)} in ${(s.seconds / 60).toFixed(1)} min`).join(", ")}, next's rest ${plan.toTarget?.next?.rest}; the walks' legs' Diplomacy ${w.legDiplomacy.map((x) => (x / 60).toFixed(1)).join(", ")} min and rest ${w.legRest.map((x) => (x / 60).toFixed(1)).join(", ")} min; the rule's ${[plan, plans.find((p) => p.work?.name === plan.toTarget?.next?.name && p.rest.name === plan.toTarget?.next?.rest)].map((p) => `${p?.work?.name} Diplomacy ${(p?.work?.diplomacySeconds ?? 0).toFixed(1)} s an attempt, ${(p?.work?.seconds ?? 0).toFixed(1)} s, duty ${(p?.duty ?? 0).toFixed(3)}`).join("; ")}`,
         );
       }
       const bh = walkOf("Bounty Hunter");
@@ -599,14 +611,26 @@ describe("#434 phase 2", () => {
         const work = plan.work as NonNullable<(typeof plan)["work"]>;
         const g1 = countGrowthPerSecond(action(work.name));
         const c1 = cycleOf(plan);
-        const a1 = bladeburnerAttemptsInCount(20, g1, c1);
-        const legs = [{ action: { name: work.name }, chance: work.drift?.chanceRead ?? work.chance, attempts: a1, seconds: a1 * c1 }];
+        // #424's step 1 (cbe1289), as the rule's: the stamina read's reserve worked with no rest, then the cycle.
+        const worked = work.seconds + work.diplomacySeconds;
+        const drain = work.stamina - plan.regain * worked;
+        const reserve = plan.duty < 1 && drain > 0 ? Math.floor((input.stamina - 0.5 * input.maxStamina) / drain) + 1 : 0;
+        let a1 = bladeburnerAttemptsInCount(20, g1, c1);
+        let s1 = a1 * c1;
+        if (reserve > 0) {
+          const inStretch = bladeburnerAttemptsInCount(20, g1, worked);
+          const ahead = Math.min(reserve, inStretch);
+          const left = 20 - ahead * (1 - g1 * worked);
+          a1 = inStretch <= reserve ? inStretch : ahead + bladeburnerAttemptsInCount(left, g1, c1);
+          s1 = ahead * worked + (a1 - ahead) * c1;
+        }
+        const legs = [{ action: { name: work.name }, chance: work.drift?.chanceRead ?? work.chance, attempts: a1, seconds: s1 }];
         const next = plan.toTarget?.next;
         if (next?.name !== undefined && next.name !== null && next.level !== null) {
           const np = plans.find((p) => p.work?.name === next.name && p.work.level === next.level && p.rest.name === next.rest) as (typeof plans)[number];
           const g2 = countGrowthPerSecond(action(next.name));
           const c2 = cycleOf(np);
-          const a2 = bladeburnerAttemptsInCount(20 + g2 * a1 * c1, g2, c2);
+          const a2 = bladeburnerAttemptsInCount(20 + g2 * s1, g2, c2);
           legs.push({ action: { name: next.name }, chance: np.work?.drift?.chanceRead ?? (np.work?.chance as number), attempts: a2, seconds: a2 * c2 });
         }
         return legs;

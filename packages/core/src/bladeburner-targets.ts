@@ -146,6 +146,12 @@ export interface BladeburnerRankStep {
   attempts?: number;
   next?: BladeburnerRankStep;
   /**
+   * The first of its attempts at other seconds and rest (#424: the stamina read's reserve, the first stretch worked
+   * with no rest down to the rule's threshold, `bladeburnerResting`), its own after them. Its `attempts` within the
+   * step's own.
+   */
+  reserve?: { attempts: number; seconds: number; rest: number };
+  /**
    * After its attempts with no `next` (#392's decision): the rest of the walk at this rank a second, the sustainable
    * rate (`bladeburnerSustainableRate`), (target − x)/rate from where the stock left it (Wald's identity: Durrett,
    * Theorem 4.8.6, a far target's first passage the distance over the drift). Left out, and labelled (#395's review):
@@ -358,7 +364,27 @@ export function bladeburnerCycleStep({
 export function bladeburnerSecondsToRankAtLeast(step: BladeburnerRankStep, rank: number, target: number): number {
   if (rank >= target) return 0;
   const most = step.chance * step.gain + step.rest;
-  return most > 0 ? (step.seconds * (target - rank)) / most : Number.POSITIVE_INFINITY;
+  const reserve = step.reserve;
+  if (reserve === undefined || !(reserve.attempts >= 1)) {
+    return most > 0 ? (step.seconds * (target - rank)) / most : Number.POSITIVE_INFINITY;
+  }
+  // With a reserve (#424): its attempts at their own most a second, then the step's, the faster first (Wald's).
+  const first = step.chance * step.gain + reserve.rest;
+  const pieces = [
+    { rise: first / reserve.seconds, most: Math.floor(reserve.attempts) * first },
+    { rise: most / step.seconds, most: Number.POSITIVE_INFINITY },
+  ]
+    .filter((each) => each.rise > 0)
+    .sort((a, b) => b.rise - a.rise);
+  let left = target - rank;
+  let seconds = 0;
+  for (const { rise, most: cap } of pieces) {
+    const taken = Math.min(left, cap);
+    seconds += taken / rise;
+    left -= taken;
+    if (!(left > 0)) return seconds;
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -411,8 +437,12 @@ export function bladeburnerSecondsToRank(
       ? tailSeconds(step, rank, target)
       : bladeburnerSecondsToRank(step.next, rank, target);
   }
+  // The reserve's first attempts (#424), as a step of their own on the same grid.
+  const reserved = step.reserve !== undefined && step.reserve.attempts >= 1 ? step.reserve : null;
+  const prefix = reserved === null ? null : { ...step, seconds: reserved.seconds, rest: reserved.rest };
+  const reserveAttempts = reserved === null ? 0 : Math.min(Math.floor(reserved.attempts), Math.floor(attempts));
   // Far from both the target and the floor (#395's review: the chain's cost), the stock in closed form.
-  const closed = closedForm ? bladeburnerStockInClosedForm(step, rank, target) : null;
+  const closed = closedForm ? bladeburnerStockInClosedForm(withReserveAhead(step), rank, target) : null;
   if (closed !== null) return closed;
   // Each walk on its own grid, by its own steps, over the one window (the next-best's taken onto the first's).
   const bounded = attempts < Number.POSITIVE_INFINITY;
@@ -424,15 +454,22 @@ export function bladeburnerSecondsToRank(
       sequence.push(step.next.next);
     }
   }
+  if (prefix !== null) sequence.push(prefix);
   const grid = bladeburnerTargetGrid(sequence, rank, target);
-  const cells = grid.cells[0] as number;
+  const cells =
+    prefix === null ? (grid.cells[0] as number) : Math.max(grid.cells[0] as number, grid.cells.at(-1) as number);
   const chain = chainOf(step, target, !bounded, cells, grid.low);
+  const pre = prefix === null ? null : chainOf(prefix, target, false, cells, grid.low);
   const from = Math.max(0, rank);
-  const start = chain.landings(from);
-  const startExtra = chain.extraOf(from);
-  if (!bounded) return chain.seconds === null ? Number.POSITIVE_INFINITY : chain.from(start) + startExtra;
-  // Its attempts, the walk run forward a step at a time over the grid (what isn't absorbed), two buffers in turn.
-  const { offsets, columns, shares, extras } = chain;
+  const start = (pre ?? chain).landings(from);
+  const startExtra = (pre ?? chain).extraOf(from);
+  if (!bounded && pre === null) {
+    return chain.seconds === null ? Number.POSITIVE_INFINITY : chain.from(start) + startExtra;
+  }
+  if (!bounded && chain.seconds === null) return Number.POSITIVE_INFINITY;
+  // Its attempts, the walk run forward a step at a time over the grid (what isn't absorbed), two buffers in turn: the
+  // reserve's first (#424), then the step's own; unbounded, the step's solved seconds after the reserve's.
+  const stepped = bounded ? attempts : reserveAttempts;
   let distribution = new Float64Array(cells);
   let next = new Float64Array(cells);
   // Only the points the walk can be at are visited (#392: a far target's grid is thousands of points, and a count's
@@ -444,13 +481,16 @@ export function bladeburnerSecondsToRank(
     low = Math.min(low, k);
     high = Math.max(high, k);
   }
-  let seconds = step.seconds + startExtra;
+  let seconds = (prefix ?? step).seconds + startExtra;
   const aliveOf = (each: Float64Array) => {
     let total = 0;
     for (let i = low; i <= high; i++) total += each[i] as number;
     return total;
   };
-  for (let n = 1; n < attempts; n++) {
+  for (let n = 1; n < stepped; n++) {
+    const rows = pre !== null && n < reserveAttempts ? pre : chain;
+    const { offsets, columns, shares, extras } = rows;
+    const each = pre !== null && n < reserveAttempts ? (prefix as BladeburnerRankStep).seconds : step.seconds;
     // What isn't absorbed, summed as it's moved on: none left, done.
     let alive = 0;
     let extra = 0;
@@ -469,7 +509,7 @@ export function bladeburnerSecondsToRank(
       }
     }
     if (!(alive > 1e-12)) return seconds;
-    seconds += alive * step.seconds + extra;
+    seconds += alive * each + extra;
     // This step's buffer cleared where it held mass, for its turn as the next.
     if (high >= low) distribution.fill(0, low, high + 1);
     [distribution, next] = [next, distribution];
@@ -477,6 +517,16 @@ export function bladeburnerSecondsToRank(
     high = nextHigh;
   }
   if (!(aliveOf(distribution) > 1e-12)) return seconds;
+  // Unbounded after its reserve (#424): the step's own solved seconds from wherever the walk is.
+  if (!bounded) {
+    const solved = chain.seconds as Float64Array;
+    let after = 0;
+    for (let i = low; i <= high; i++) {
+      const mass = distribution[i] as number;
+      if (mass !== 0) after += mass * (solved[i] as number);
+    }
+    return seconds + after;
+  }
   // Then the next-best's from wherever the walk is.
   if (step.next === undefined) {
     // The analytic tail (#392) from wherever the stock left the walk.
@@ -519,6 +569,28 @@ export function bladeburnerSecondsToRank(
     if (mass !== 0) after += mass * nextAt(grid.low + (i / cells) * (target - grid.low));
   }
   return seconds + after;
+}
+
+/**
+ * A step with its reserve (#424) as a counted step of its own ahead of it, for the closed form's sum over a sequence:
+ * the reserve's attempts at its seconds and rest, then the step's other attempts (none left: the step's own next).
+ */
+function withReserveAhead(step: BladeburnerRankStep): BladeburnerRankStep {
+  const reserve = step.reserve;
+  if (reserve === undefined || !(reserve.attempts >= 1)) return step;
+  const { reserve: _reserve, ...own } = step;
+  const attempts = own.attempts ?? Number.POSITIVE_INFINITY;
+  const ahead = Math.min(Math.floor(reserve.attempts), Math.floor(attempts));
+  const left = attempts - ahead;
+  const after: Pick<BladeburnerRankStep, "next" | "tailRate"> =
+    left >= 1
+      ? { next: { ...own, attempts: left } }
+      : {
+          ...(own.next === undefined ? {} : { next: own.next }),
+          ...(own.tailRate === undefined ? {} : { tailRate: own.tailRate }),
+        };
+  const { next: _next, tailRate: _tailRate, ...figures } = own;
+  return { ...figures, seconds: reserve.seconds, rest: reserve.rest, attempts: ahead, ...after };
 }
 
 /**
