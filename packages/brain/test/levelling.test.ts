@@ -25,6 +25,7 @@ import {
   LEVELLING_INSTALL_MS,
   LEVELLING_REROOT_MS,
   type LevellingEstimates,
+  levellingEstimates,
   levellingInstallMultipliers,
   levellingPreparationMs,
   type MediumSnapshotData,
@@ -42,12 +43,17 @@ import {
 } from "../src/augmentations.ts";
 import { BN1_HACKING } from "../src/batcher.ts";
 import { DesiredStateController, type RuleEvent } from "../src/desired-state.ts";
-import { levellingEstimateMs } from "../src/destroy-estimate.ts";
+import {
+  DESTROY_ESTIMATED_EVENT_KIND,
+  type DestroyEstimateEvent,
+  levellingEstimateMs,
+} from "../src/destroy-estimate.ts";
 import { HACK_LOOP_ENABLED_SETTING } from "../src/hack-loop.ts";
 import {
   describeEstimate,
   describeEstimates,
   LEVELLING_CHOSEN_EVENT_KIND,
+  LEVELLING_INCOME_AWAITED_EVENT_KIND,
   LEVELLING_INCOME_WAIT_MS,
   LEVELLING_OFF_SHORTEST_FAILS_AFTER_MS,
   LEVELLING_SETTLE_MS,
@@ -56,6 +62,7 @@ import {
   LevellingRule,
   type LevellingRuleInputs,
   LevelOnlyClock,
+  levelAfterInstallMsOf,
   levelAllThatsLeft,
   levellingFiguresOf,
   levellingHopelessFailure,
@@ -307,6 +314,46 @@ describe("levelling mode's figures (#336)", () => {
     expect(levellingInputsOf(figures, 3000, null, null, null, set).install).toBeNull();
     expect(levellingInputsOf(figures, 3000, null, null, 0, ["Combat Rib I"]).install).toBeNull();
     expect(levellingInputsOf(figures, 3000, null, null, 0).install).toBeNull();
+  });
+
+  test("D after a levelling install (#432): levelling's least estimate from the experience held, plus the re-root", () => {
+    const installedAt = 5 * MINUTE;
+    const at = (
+      mediumGameTimeMs: number | null,
+      more: { staticData?: StaticSnapshotData | null; mediumData?: MediumSnapshotData } = {},
+    ) =>
+      levelAfterInstallMsOf({
+        staticData: more.staticData === undefined ? STATIC : more.staticData,
+        mediumData: more.mediumData ?? medium({ level: 1 }),
+        mediumGameTimeMs,
+        slowData: slow({ lastAugReset: installedAt }),
+        hacking: BN1_HACKING,
+      });
+    // The same functions levelling's rule scores with (core's `levellingEstimates` on `levellingFiguresOf`'s figures):
+    // after an install the money's reset and A6 offers none, so (c) and (d) are none, and (a)'s rate is measured afresh.
+    const figures = levellingFiguresOf(STATIC, medium({ level: 1 }), slow({ lastAugReset: installedAt }), BN1_HACKING);
+    const level = levellingEstimates(levellingInputsOf(figures as NonNullable<typeof figures>, 3000, null, null, 0))
+      .level as number;
+    expect(level).toBeGreaterThan(0);
+    expect(at(installedAt + 10 * SECOND)).toBeCloseTo(LEVELLING_REROOT_MS + level * 1000, 3);
+    // Not yet: a medium snapshot from before the install (the Agent's last before it: the old cycle's figures), or a
+    // snapshot missing (the controller's reset with the Agent at the install).
+    expect(at(installedAt - 10 * SECOND)).toEqual({ notYet: "the medium snapshot is the cycle's before" });
+    expect(at(null)).toEqual({ notYet: "no snapshot of the cycle yet" });
+    expect(at(installedAt + 10 * SECOND, { staticData: null })).toEqual({ notYet: "no snapshot of the cycle yet" });
+    // Not yet either: the new Agent's first medium snapshot, only home rooted (BN4.3's 09:18:21.570, and the installs
+    // of 2026-11-11 15:07:06 and 2026-11-13 21:17:00): the Agent roots the network in its first seconds.
+    const fresh = medium({ level: 1 });
+    const homeOnly = {
+      ...fresh,
+      servers: fresh.servers.map((server) => ({ ...server, hasAdminRights: server.hostname === "home" })),
+    };
+    expect(at(installedAt + 10 * SECOND, { mediumData: homeOnly })).toEqual({
+      notYet: "no levelling target rooted yet",
+    });
+    // The cycle's snapshots, but none to be made from them (the player's hacking figures unread): null, no wait.
+    const unread = { ...fresh, player: { ...fresh.player, exp: {} } } as MediumSnapshotData;
+    expect(at(installedAt + 10 * SECOND, { mediumData: unread })).toBeNull();
   });
 
   test("the estimates in words: hours to a tenth, past a million hours 3 figures (#355's review), never, none", () => {
@@ -641,6 +688,30 @@ describe("the levelling rule (#336)", () => {
     // The reset: money, w0r1d_d43m0n not rooted yet.
     const after = levelling.update(inputsAt(at(30 * SECOND), { slowData: slow({ lastAugReset: 99 * SECOND }) }));
     expect(after.mode).toBe("money");
+    // Chosen afresh before it: not levelling's install (#432).
+    expect(levelling.levellingInstallCycle()).toBeNull();
+  });
+
+  test("an install of levelling's choice (#432): the cycle it begins marked levelling's; one it didn't choose, not", () => {
+    const levelling = rule();
+    const { switchedAtMs } = measureMoney(levelling, 10, { neuroFluxLevels: 30 });
+    expect(levelling.mode()).toBe("install");
+    const at = (offsetMs: number) => switchedAtMs + offsetMs;
+    levelling.update(inputsAt(at(10 * SECOND), { neuroFluxLevels: null, installCommitted: true }));
+    expect(levelling.levellingInstallCycle()).toBeNull();
+    // The Agent goes with the install: the controller's snapshots cleared, so levelling no longer applies and goes back
+    // to money (BN4.3's 09:18:18.939, event 6040, from the install); then the new cycle's slow snapshot.
+    const gone = { ...inputsAt(at(20 * SECOND)), path: null, staticData: null, mediumData: null, slowData: null };
+    levelling.update({ ...gone, mediumGameTimeMs: null });
+    expect(levelling.mode()).toBe("money");
+    const installedAt = at(25 * SECOND);
+    levelling.update(inputsAt(at(30 * SECOND), { slowData: slow({ lastAugReset: installedAt }) }));
+    expect(levelling.levellingInstallCycle()).toBe(installedAt);
+    levelling.update(inputsAt(at(40 * SECOND), { slowData: slow({ lastAugReset: installedAt }) }));
+    expect(levelling.levellingInstallCycle()).toBe(installedAt);
+    // The next install, from money (The Red Pill's own, or A6's): not levelling's.
+    levelling.update(inputsAt(at(50 * SECOND), { slowData: slow({ lastAugReset: at(45 * SECOND) }) }));
+    expect(levelling.levellingInstallCycle()).toBeNull();
   });
 
   test("the install with A6's set alone (#355): no level on offer; held while A6 commits; the set said", () => {
@@ -854,7 +925,12 @@ describe("the levelling rule (#336)", () => {
     const fromMs = measuredMs + 10 * SECOND;
     batchFor(levelling, fromMs, 2 * MINUTE, { incomePerSecond: 1e7, expAt: (fromMs / 1000) * 10 });
     expect(levelling.mode()).toBe("batch");
-    expect(events.map((event) => (event as unknown as LevellingEvent).mode)).toEqual(["batch"]);
+    // The wait's start stored as levelling's look (#432), then the choice.
+    expect(events.map((event) => event.type)).toEqual([
+      LEVELLING_INCOME_AWAITED_EVENT_KIND,
+      LEVELLING_CHOSEN_EVENT_KIND,
+    ]);
+    expect(events.map((event) => (event as unknown as LevellingEvent).mode)).toEqual([undefined, "batch"]);
   });
 
   test("(d) (#382's review): from levelling mode, (d) once A6's ladder comes on offer, at the income kept", () => {
@@ -995,16 +1071,28 @@ describe("the levelling rule (#336)", () => {
     batchFor(flat, 0, measuredMs, { incomePerSecond: 0 });
     expect(flat.mode()).toBe("money");
     expect(flat.view().estimates?.batch).toBeNull();
-    // Waiting: the time to the destroy (#360) takes the candidate the choice would take meanwhile, (d) left out:
-    // levelling mode here, its estimate.
+    // Waiting: the dashboard shows the candidate the choice would take meanwhile, (d) left out; the time to the destroy
+    // (#360) takes none (#432: no plan the brain would follow, BN4.3's 45 h at 08:34:45 against (d)'s 3.4 h).
     expect(flat.view()).toMatchObject({ waitingForIncome: true, meanwhile: "level" });
-    expect(levellingEstimateMs(flat.view())).toBe((flat.view().estimates?.level as number) * 1000);
+    expect(levellingEstimateMs(flat.view())).toBeNull();
+    // The wait's start stored as levelling's look (#432), no estimate with it, once: a prior's D is levelling's when it
+    // looked within `LEVELLING_PROMPT_MS` of its Red Pill (#382's review), its choice coming up to 5 min after.
+    const awaited = () => events.filter((event) => event.type === LEVELLING_INCOME_AWAITED_EVENT_KIND);
+    expect(awaited()).toEqual([
+      {
+        type: LEVELLING_INCOME_AWAITED_EVENT_KIND,
+        atMs: expect.any(Number),
+        detail: "money waits for (d)'s income: none measured yet (5 min at most, #382)",
+      },
+    ]);
+    expect(Object.keys(awaited()[0] as object)).not.toContain("estimates");
     expect(flat.view().lines.at(-1)).toBe("  money waits for (d)'s income: none measured yet (5 min at most, #382)");
     batchFor(flat, measuredMs + 10 * SECOND, LEVELLING_INCOME_WAIT_MS - 20 * SECOND, {
       incomePerSecond: 0,
       expAt: ((measuredMs + 10 * SECOND) / 1000) * 10,
     });
     expect(flat.mode()).toBe("money");
+    expect(awaited()).toHaveLength(1);
     batchFor(flat, measuredMs + LEVELLING_INCOME_WAIT_MS, 20 * SECOND, {
       incomePerSecond: 0,
       expAt: ((measuredMs + LEVELLING_INCOME_WAIT_MS) / 1000) * 10,
@@ -1190,6 +1278,41 @@ describe("the controller (#336): every branch that changes the hack loop, holds 
     });
     expect(readAugmentationCycle(store)?.neuroFluxTarget).toBeGreaterThan(0);
     expect(state?.hackLoop.levelling).toEqual({ homeKeptGb: SHARE_HOME_KEPT_GB, operation: "grow" });
+  });
+
+  test("after levelling's install (#432): the time to the destroy waits for the new Agent's rooted network; D levelling's own estimate", () => {
+    const controller = new DesiredStateController({ channel, store });
+    const events: RuleEvent[] = [];
+    controller.subscribe((event) => events.push(event));
+    const first = connectAgent();
+    // As the install test above: levelling chooses the install, A6 commits it.
+    const slowData = slow({ faction: "CyberSec" });
+    aMinuteOf(first, { money: 1e12, slowData, mult: 8 });
+    send(first, "medium", medium({ level: 2000, money: 1e12, expAbove: 3000, mult: 8 }), 200 * SECOND);
+    send(first, "slow", slowData, 200 * SECOND);
+    expect(controller.levellingView().mode).toBe("install");
+    // The install: the Agent goes (levelling back to money, as BN4.3's 09:18:18), and the new one's snapshots come in
+    // the store's order: its first medium with only home rooted, its static, the cycle's first slow.
+    first.dropFromGameSide();
+    expect(controller.levellingView().mode).toBe("money");
+    const second = connectAgent();
+    const installedAt = 210 * SECOND;
+    const fresh = medium({ level: 1, money: 0, mult: 8 });
+    const homeOnly = {
+      ...fresh,
+      servers: fresh.servers.map((server) => ({ ...server, hasAdminRights: server.hostname === "home" })),
+    };
+    send(second, "medium", homeOnly, installedAt + 2 * SECOND);
+    send(second, "static", STATIC, installedAt + 2 * SECOND);
+    send(second, "slow", slow({ faction: "CyberSec", lastAugReset: installedAt }), installedAt + 2 * SECOND);
+    const estimates = () =>
+      events.filter((event) => event.type === DESTROY_ESTIMATED_EVENT_KIND) as unknown as DestroyEstimateEvent[];
+    expect(estimates().map((each) => each.moment)).not.toContain("install");
+    // The next medium snapshot, the network rooted: the install's estimate, D levelling's own.
+    send(second, "medium", fresh, installedAt + 12 * SECOND);
+    expect(estimates().at(-1)?.moment).toBe("install");
+    expect(estimates().at(-1)?.terms[2]?.source).toMatch(/^levelling's estimate after the install \(#432\)/);
+    expect(estimates().at(-1)?.terms[2]?.ms).toBeGreaterThan(0);
   });
 
   test("a hopeless choice (#410): the World Daemon's alert, by the run report's own check, once 10 minutes level-only", () => {
