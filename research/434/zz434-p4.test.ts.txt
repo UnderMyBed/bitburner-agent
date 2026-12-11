@@ -1,0 +1,359 @@
+// #434 ruling 3 instrument: bladeburner-growth.test.ts's helpers (its lines 1-174), then the spread draws over the
+// grown route. To run: copy to packages/core/test/zz434-p4.test.ts, set I434P4_D (the draws).
+// Bladeburner #408: the Black Ops' route's estimate with the competence's growth. The tail's mix (the linear
+// programme's primal) against its dual, B3's forecast to the bit, the game's experience and levels by hand, the input at
+// a state against the game's own formulas there, the integration (with no growth B6's; each growth only shortens it;
+// its step), a seeded walk of the game's attempts, the install choice on both sides, and BN6's and (#411) BN7's
+// playability.
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { AUGMENTATIONS } from "../src/augmentation-data.ts";
+import { augmentationsSoldBy } from "../src/augmentations.ts";
+import { COMBAT_STATS, type CombatPerson, type CombatStat, skillExpFor, skillLevelOf } from "../src/bladeburner.ts";
+import {
+  actionDifficulty,
+  actionRankGain,
+  actionRankLoss,
+  actionSuccessChance,
+  actionSuccessRange,
+  BLADEBURNER_LEVELLED_ACTIONS,
+  type BladeburnerActionReading,
+  type BladeburnerPerson,
+  bladeburnerForecastRater,
+  bladeburnerLevelledAction,
+  bladeburnerRankMultiplierOf,
+  bladeburnerTailMix,
+  bladeburnerTailRate,
+  chooseBladeburnerAction,
+  chooseBladeburnerSkills,
+  difficultyMultiplier,
+  maxStaminaOf,
+  successesForNextLevel,
+} from "../src/bladeburner-actions.ts";
+import {
+  BLADEBURNER_BLACK_OPS,
+  type BladeburnerBlackOp,
+  blackOpSeconds,
+  blackOpSuccessChance,
+} from "../src/bladeburner-black-ops.ts";
+import {
+  ALL_GROWTH,
+  actionCombatExpPerAttempt,
+  BLADEBURNER_GROWTH_FRACTION,
+  BLADEBURNER_GROWTH_LEAST_STEP,
+  type BladeburnerGrowthState,
+  blackOpsRouteGrownEstimate,
+  blackOpsRouteOnSeries,
+  bladeburnerGrownInput,
+  bladeburnerGrowthStart,
+  bladeburnerPricedInput,
+  maxLevelOfSuccesses,
+  successesOfMaxLevel,
+} from "../src/bladeburner-growth.ts";
+import {
+  blackOpsInstallChoice,
+  blackOpsInstallTiming,
+  bladeburnerAugmentationValues,
+  bladeburnerInstallGain,
+  bladeburnerPersonAfterInstall,
+  bladeburnerRebuildSeconds,
+  NO_INSTALL_GAIN,
+} from "../src/bladeburner-installs.ts";
+import {
+  BLADEBURNER_REPLAY_LEAST_RATIO,
+  BLADEBURNER_REPLAY_MOST_FALLBACK,
+  BLADEBURNER_REPLAY_MOST_RATIO,
+  BLADEBURNER_ROUTE_REPLAYS,
+  bladeburnerReplaySeedOf,
+} from "../src/bladeburner-replays.ts";
+import { blackOpsRouteEstimate } from "../src/bladeburner-route.ts";
+import {
+  BLADEBURNER_SKILL_NAMES,
+  bladeburnerSkillCostMultiplierOf,
+  bladeburnerSkillMultsOf,
+  cheapestBladeburnerSkillLevel,
+} from "../src/bladeburner-skills.ts";
+import { bladeburnerSustainableMix, bladeburnerSustainableRate } from "../src/bladeburner-targets.ts";
+
+const gameSource = (file: string) =>
+  readFileSync(new URL(`../../../vendor/bitburner-src/src/${file}`, import.meta.url), "utf8");
+
+/** A seeded uniform on [0, 1) (mulberry32): the walk's, the same each run. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** SF1.3's ×1.28 on the combat stats' levels and experience (`SourceFile/applySourceFile.ts:14-48`), B1's suite's. */
+const SF1_3 = 1.28;
+const CITY = { population: 1e9, communities: 50, chaos: 0 };
+const TYPHOON = BLADEBURNER_BLACK_OPS[0] as BladeburnerBlackOp;
+const HOUR = 3600;
+
+/** The combat figures at `combat` from its experience at SF1.3's multipliers (times `gain`'s where given). */
+function combatOf(combat: number): CombatPerson {
+  const each = (value: number) => Object.fromEntries(COMBAT_STATS.map((stat) => [stat, value]));
+  return {
+    skills: each(combat),
+    exp: each(skillExpFor(combat, SF1_3)),
+    mults: Object.fromEntries(
+      COMBAT_STATS.flatMap((stat) => [
+        [stat, SF1_3],
+        [`${stat}_exp`, SF1_3],
+      ]),
+    ),
+  } as CombatPerson;
+}
+
+/** `combat` after an install of `gain` rebuilt to its levels: the multipliers times the gain, the least experience. */
+function combatAfter(combat: CombatPerson, gain: ReturnType<typeof bladeburnerInstallGain>): CombatPerson {
+  const mults = { ...combat.mults };
+  const exp = { ...combat.exp };
+  for (const stat of COMBAT_STATS) {
+    mults[stat] = combat.mults[stat] * gain.levels[stat];
+    mults[`${stat}_exp`] = combat.mults[`${stat}_exp`] * gain.exp[stat];
+    exp[stat] = skillExpFor(combat.skills[stat], mults[stat]);
+  }
+  return { skills: { ...combat.skills }, exp, mults };
+}
+
+/** A player as BN6's division takes one (B7's playability states): combat at each stat's experience, hacking 100. */
+function personAt(exp: Readonly<Record<CombatStat, number>>): BladeburnerPerson {
+  const skills = { hacking: 100, charisma: 1, intelligence: 0 } as BladeburnerPerson["skills"];
+  for (const stat of COMBAT_STATS) skills[stat] = skillLevelOf(exp[stat], SF1_3);
+  return {
+    skills,
+    mults: { bladeburner_success_chance: 1, bladeburner_max_stamina: 1, bladeburner_stamina_gain: 1 },
+  };
+}
+
+/**
+ * A reading at `who`, the game's formula's chance at each action's max level (`maxLevels`, 1 by default), the skills'
+ * `levels`, the counts `count`, rested; the stamina bonus 0.
+ */
+function inputAt(
+  who: BladeburnerPerson,
+  levels: Record<string, number> = {},
+  maxLevels: Record<string, number> = {},
+  count = 20,
+) {
+  const mults = bladeburnerSkillMultsOf(levels);
+  const readings: BladeburnerActionReading[] = BLADEBURNER_LEVELLED_ACTIONS.map((action) => {
+    const level = maxLevels[action.name] ?? 1;
+    const chance = actionSuccessChance(action, level, who, { city: CITY, penalty: 1, skills: mults });
+    return { type: action.type, name: action.name, level, maxLevel: level, count, chance: [chance, chance] };
+  });
+  const maxStamina = maxStaminaOf(who, 0, mults);
+  return {
+    readings,
+    person: who,
+    stamina: maxStamina,
+    maxStamina,
+    rankMultiplier: 1,
+    speed: 1,
+    skills: { read: levels },
+  };
+}
+
+/** The route from rank 0 at combat `combat` (B7's BN6.1 states), the next Black Op Typhoon read at its formula. */
+function startAt(combat: number) {
+  const combatFigures = combatOf(combat);
+  const who = personAt(combatFigures.exp);
+  const chance = blackOpSuccessChance(TYPHOON, who, { penalty: 1 });
+  return {
+    who,
+    combat: combatFigures,
+    input: inputAt(who),
+    at: { rank: 0, next: TYPHOON, chanceRead: [chance, chance] as [number, number] },
+  };
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// #434 ruling 3, item 1: the grown estimate's level from the spread draws (candidate 3: the events drawn, the attempts'
+// effects at their mean, B4 by each city's true figure, the chance at the chaos as it is, Diplomacy after the attempts
+// at the draw's own chaos), over the route's own timeline (its climb steps' mixes held, as the replays hold them), each
+// climb step re-priced first-order at the draw's mean chance (the replays' formula, `bladeburnerReplayRoute`). The Black
+// Ops' spans and the fixed stretches the mean path's (as the replays'). Measured, not built.
+import { blackOpsRouteTimelineOf } from "../src/bladeburner-growth.ts";
+import { bladeburnerRaidHasCommunity as hasCommunity } from "../src/bladeburner-actions.ts";
+import {
+  bladeburnerAttemptDrift,
+  bladeburnerDiplomacySecondsTo,
+  cityChanceFactor,
+  driftedChance as chanceAt,
+} from "../src/bladeburner-drift.ts";
+import { bladeburnerEventDraw, bladeburnerEventIntervalDraw, bladeburnerSeeded } from "../src/bladeburner-replays.ts";
+
+type Timeline = NonNullable<ReturnType<typeof blackOpsRouteTimelineOf>>;
+
+function spreadRoute(timeline: Timeline, draws: number, seed: number, charisma: number) {
+  const { reference, segments } = timeline;
+  const times: number[] = [];
+  const climbShare: number[] = [];
+  let diplomacyAll = 0;
+  let attemptsAll = 0;
+  // Climb steps re-priced outside the ratios the replays were measured at (#423's rulings 10 and 11), and all.
+  let outside = 0;
+  let steps = 0;
+  const competenceOf = (part: { action: { name: string }; chance: number }, state: { cities: { name: string }[]; worked: number; ceiling: number }) => {
+    const tiny = 1e-6;
+    const factor = chanceAt({ action: part.action, chance: tiny }, reference, state.cities[state.worked] as never, state.ceiling) / tiny;
+    return factor > 0 ? part.chance / factor : 0;
+  };
+  for (let k = 0; k < draws; k++) {
+    const events = bladeburnerSeeded(seed + 7919 * k);
+    const cities = timeline.start.cities.map((c) => ({ name: c.name, population: c.population, communities: Math.round(c.communities), chaos: c.chaos }));
+    let decayed = 0;
+    let next = bladeburnerEventIntervalDraw(events);
+    const pass = (t: number) => {
+      while (next <= t) {
+        for (const c of cities) c.chaos = Math.max(0, c.chaos - 0.0001 * (next - decayed));
+        decayed = next;
+        bladeburnerEventDraw(cities, events);
+        next += bladeburnerEventIntervalDraw(events);
+      }
+      for (const c of cities) c.chaos = Math.max(0, c.chaos - 0.0001 * (t - decayed));
+      decayed = Math.max(decayed, t);
+    };
+    const work = (action: { name: string }, competence: number, n: number, ceiling: number) => {
+      const raid = action.name === "Raid";
+      let at = -1;
+      let most = Number.NEGATIVE_INFINITY;
+      for (const [i, c] of cities.entries()) {
+        if (raid && !hasCommunity(c.communities)) continue;
+        const f = cityChanceFactor(c);
+        if (f > most) {
+          most = f;
+          at = i;
+        }
+      }
+      if (at < 0) return { p: 0, made: 0, diplomacy: 0 };
+      const city = cities[at] as (typeof cities)[number];
+      const p = chanceAt({ action, chance: competence }, reference, city);
+      const drift = bladeburnerAttemptDrift(action, p, city.communities);
+      const scaled = drift.chaosScale ** n;
+      city.chaos = city.chaos * scaled + (drift.chaosScale === 1 ? drift.chaosAdd * n : (drift.chaosAdd * (scaled - 1)) / (drift.chaosScale - 1));
+      const kept = drift.populationScale ** n;
+      const leaving = city.population * kept * (1 - (1 - drift.migrated) ** n);
+      city.population = Math.max(0, city.population * kept - leaving);
+      const moved = drift.communities * n;
+      city.communities = Math.max(0, city.communities + moved);
+      for (const [i, other] of cities.entries()) {
+        if (i === at) continue;
+        if (leaving > 0) other.population += leaving / (cities.length - 1);
+        if (drift.migrated > 0 && moved < 0) other.communities += -moved / (cities.length - 1);
+      }
+      const diplomacy = bladeburnerDiplomacySecondsTo(city.chaos, ceiling, charisma);
+      if (diplomacy > 0) city.chaos = ceiling;
+      return { p, made: n, diplomacy };
+    };
+    // A stretch of parts from `from` over `dt`, pieces between events; each part's mean chance over its attempts.
+    const stretch = (parts: readonly { action: { name: string }; chance: number; perSecond: number; level: number }[], state: Parameters<typeof competenceOf>[1], from: number, dt: number) => {
+      const sums = parts.map(() => 0);
+      const made = parts.map(() => 0);
+      const comps = parts.map((part) => competenceOf(part, state));
+      pass(from);
+      let t = from;
+      const end = from + dt;
+      while (t < end) {
+        const to = Math.min(end, next);
+        if (to > t) {
+          for (const [j, part] of parts.entries()) {
+            const done = work(part.action, comps[j] as number, part.perSecond * (to - t), state.ceiling);
+            sums[j] = (sums[j] as number) + done.p * done.made;
+            made[j] = (made[j] as number) + done.made;
+            diplomacyAll += done.diplomacy;
+            attemptsAll += done.made;
+          }
+        }
+        pass(to);
+        t = to;
+      }
+      return parts.map((part, j) => ((made[j] as number) > 0 ? (sums[j] as number) / (made[j] as number) : part.chance));
+    };
+    let total = 0;
+    let climb = 0;
+    for (const segment of segments) {
+      if (segment.kind === "climb") {
+        const drawn = stretch(segment.parts, segment.state, segment.seconds, segment.dt);
+        let rate = segment.rate;
+        for (const [j, part] of segment.parts.entries()) {
+          const plus = actionRankGain(part.action, part.level, timeline.rankMultiplier) + actionRankLoss(part.action, part.level);
+          rate += part.perSecond * ((drawn[j] as number) - part.chance) * plus;
+        }
+        if (!(rate >= 0.08342624096023106 * segment.rate && rate <= 6.600987476314665 * segment.rate)) outside += 1;
+        steps += 1;
+        const seconds = rate > 0 ? segment.by / rate : segment.dt;
+        total += seconds;
+        climb += seconds;
+      } else if (segment.kind === "blackOp") {
+        let from = segment.seconds;
+        for (const w of segment.works) {
+          stretch(w.parts, w.state, from, w.dt);
+          from += w.dt;
+        }
+        total += segment.span;
+      } else total += segment.span;
+    }
+    times.push(total);
+    climbShare.push(climb / total);
+  }
+  const mean = times.reduce((s, x) => s + x, 0) / times.length;
+  const sd = Math.sqrt(times.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, times.length - 1));
+  return {
+    mean,
+    error: sd / Math.sqrt(times.length),
+    sd,
+    climbShare: climbShare.reduce((s, x) => s + x, 0) / climbShare.length,
+    diplomacy: attemptsAll > 0 ? diplomacyAll / attemptsAll : 0,
+    median: [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)] as number,
+    outside: steps > 0 ? outside / steps : 0,
+    times,
+  };
+}
+
+describe("#434 ruling 3: the grown estimate's level from the spread draws", () => {
+  test("BN6's and BN7's best cases", () => {
+    const D = Number(process.env.I434P4_D ?? 64);
+    const SIX = ["Aevum", "Chongqing", "Sector-12", "New Tokyo", "Ishima", "Volhaven"].map((name) => ({ name, ...CITY }));
+    for (const bitNode of [6, 7]) {
+      const rankMultiplier = bladeburnerRankMultiplierOf(bitNode) as number;
+      const costMultiplier = bladeburnerSkillCostMultiplierOf(bitNode) as number;
+      const { combat: figures, input: read, at, who } = startAt(100);
+      const input = { ...read, rankMultiplier, drift: { cities: SIX, city: "Sector-12" } };
+      const gain = bladeburnerInstallGain(0, augmentationsSoldBy("Bladeburners", bitNode, null));
+      const t0 = performance.now();
+      const after = blackOpsRouteGrownEstimate({ ...input, forecast: bladeburnerPersonAfterInstall(who, gain) }, at, {
+        combat: combatAfter(figures, gain),
+        costMultiplier,
+      });
+      const timing = blackOpsInstallTiming({ input, at, combat: figures, gain, installable: true, growth: { costMultiplier } });
+      const estimateMs = performance.now() - t0;
+      const timeline = blackOpsRouteTimelineOf(after) as Timeline;
+      const kinds = { climb: 0, blackOp: 0, fixed: 0 };
+      for (const s of timeline.segments) kinds[s.kind] += s.kind === "climb" ? s.dt : s.span;
+      const all = kinds.climb + kinds.blackOp + kinds.fixed;
+      const t1 = performance.now();
+      const spread = spreadRoute(timeline, D, 434, who.skills.charisma);
+      const drawMs = (performance.now() - t1) / D;
+      const fit = Math.max(1, Math.floor((6000 - 3317) / drawMs));
+      const r = after.replays;
+      const hours = (x: number) => (x / 3600).toFixed(2);
+      console.log(
+        `p4 BN${bitNode}: the best case's route (after the shop; the install's rebuild ${hours(timing.rebuildSeconds)} h): ` +
+          `the mean path ${hours(timing.rebuildSeconds + (after.meanPathSeconds as number))} h; the replays ${hours(timing.rebuildSeconds + ((r?.seconds ?? Number.NaN) as number))} ± ${hours((r?.error ?? 0) as number)} h (${r?.used ? "used" : `declined: ${r?.declined}`}); ` +
+          `the spread draws ${hours(timing.rebuildSeconds + spread.mean)} ± ${hours(spread.error)} h (${D} draws, sd a draw ${hours(spread.sd)} h, the median ${hours(timing.rebuildSeconds + spread.median)} h, ${(100 * spread.outside).toFixed(2)}% of climb steps outside the replays' measured ratios, ${(100 * spread.times.filter((x) => timing.rebuildSeconds + x <= 2 * (27 * 3600 + 5 * 60)).length / D).toFixed(1)}% of draws within the bar 54.17 h, the 10th and 90th percentiles ${hours(timing.rebuildSeconds + ([...spread.times].sort((a, b) => a - b)[Math.floor(D / 10)] as number))} and ${hours(timing.rebuildSeconds + ([...spread.times].sort((a, b) => a - b)[Math.floor((9 * D) / 10)] as number))} h; their climb steps ${(100 * spread.climbShare).toFixed(1)}% of the route; Diplomacy ${spread.diplomacy.toFixed(2)} s an attempt). ` +
+          `The mean path's route: climb steps ${(100 * kinds.climb / all).toFixed(1)}%, Black Ops ${(100 * kinds.blackOp / all).toFixed(1)}%, fixed ${(100 * kinds.fixed / all).toFixed(1)}% of ${hours(all)} h; ` +
+          `cost: the estimate ${estimateMs.toFixed(0)} ms, a draw ${drawMs.toFixed(1)} ms, so ${fit} draws in the refresh's 6 s past its largest today (3.32 s), the error then ${hours(spread.sd / Math.sqrt(fit))} h`,
+      );
+    }
+    expect(true).toBe(true);
+  }, 1_500_000);
+});
