@@ -44,7 +44,11 @@ import {
   type JudgedRow,
 } from "../src/destroy-estimate-report.ts";
 import type { GangStallStretch } from "../src/gang-stalls.ts";
-import { LEVEL_AFTER_INSTALL_NOT_YET, type LevellingView } from "../src/levelling.ts";
+import {
+  LEVELLING_INCOME_AWAITED_EVENT_KIND,
+  type LevellingView,
+  type levelAfterInstallMsOf,
+} from "../src/levelling.ts";
 import { type SlowResetInfo, type StoredEvent, TelemetryStore } from "../src/telemetry-store.ts";
 import { WorldDaemonFold } from "../src/world-daemon-report.ts";
 
@@ -494,6 +498,37 @@ describe("the hindcast and the campaign report's section (#360)", () => {
     expect(startOf()).toMatchObject({ label: "either way", source: "the prior's (BN1.4)" });
   });
 
+  test("a prior's levelling looked in time (#432): money's wait for (d)'s income begun counts, as #382's estimate did", () => {
+    fourBitNodes();
+    const fold = new CampaignFold();
+    const { slows, events } = readAll();
+    for (const snapshot of slows) fold.add(snapshot);
+    const views =
+      campaignViews(
+        fold,
+        events.filter((each) => each.kind !== "factionWorkChosen"),
+      )?.views ?? [];
+    const seenAt = (name: string) =>
+      destroyStretchesOf(views.find((view) => view.name === name) as BitNodeView).redPillSeenAtMs as number;
+    const minuteOf = (atMs: number) => (atMs - T0) / MINUTE;
+    const last = slows.at(-1) as SlowResetInfo;
+    const bn5 = {
+      receivedAtMs: last.receivedAtMs + MINUTE,
+      gameTimeMs: last.gameTimeMs + MINUTE,
+      resetInfo: resetInfo(minuteOf(last.receivedAtMs), minuteOf(last.receivedAtMs), 5, { 1: 3, 4: 1 }),
+    };
+    // No look: pre-#336. The wait begun within a slow gap of The Red Pill: levelling looked in time, its choice after
+    // the wait (no estimate is made while money waits, so nothing else is stored then).
+    expect(readDestroySeed(store, "E0", bn5).prior).toMatchObject({ bitNode: "BN4.1", dBeforeLevelling: true });
+    event(minuteOf(seenAt("BN4.1")) + 2, LEVELLING_INCOME_AWAITED_EVENT_KIND, { detail: "money waits" });
+    expect(readDestroySeed(store, "E0", bn5).prior).toMatchObject({ bitNode: "BN4.1", dBeforeLevelling: false });
+    // The campaign's hindcast reads it too.
+    const startOf = () => rowsOf().find((row) => row.name === "BN1.4 #2")?.record.terms[2];
+    expect(startOf()).toMatchObject({ label: "cautious" });
+    event(minuteOf(seenAt("BN1.4")) + 1, LEVELLING_INCOME_AWAITED_EVENT_KIND, { detail: "money waits" });
+    expect(startOf()).toMatchObject({ label: "either way", source: "the prior's (BN1.4)" });
+  });
+
   test("the campaign report prints the section: a row each, each BitNode's median and worst, the ratios by moment", () => {
     fourBitNodes();
     const text = campaignReport(store, { environment: "E0" });
@@ -709,11 +744,11 @@ describe("the brain's rule (#360)", () => {
     expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 12_159_000, source: "levelling's chosen candidate (#336)" });
   });
 
-  test("after a levelling install (#432): the estimate waits for levelling's figure, D is it; none to be made or past the bound, the prior", () => {
+  test("after a levelling install (#432): the estimate waits for levelling's figure, D is it; The Red Pill's own install, none to be made, or past the bound, the prior", () => {
     const { rule, events, log } = ruleOf();
-    let figure: number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET = LEVEL_AFTER_INSTALL_NOT_YET;
+    let figure: ReturnType<typeof levelAfterInstallMsOf> = { notYet: "no medium snapshot of the cycle yet" };
     let reads = 0;
-    const at = (minute: number, aug: number, levelling?: number) =>
+    const at = (minute: number, aug: number, levellingInstall: boolean, levelling?: number) =>
       rule.update({
         slowData: slow(minute, resetInfo(0, aug, 1, { 1: 2 }, augs(36, { redPill: true }))),
         slowGameTimeMs: m(minute),
@@ -721,23 +756,34 @@ describe("the brain's rule (#360)", () => {
         factionChoice: null,
         levelling: levellingView(levelling),
         nowMs: m(minute),
+        levellingInstall,
         levelAfterInstall: () => {
           reads += 1;
           return figure;
         },
       });
     update(rule, 1, 0, 0);
-    // An install with The Red Pill installed (BN4.3's 09:18:21): no medium snapshot of the cycle yet, so it waits,
-    // said once.
-    at(3, 2);
-    at(4, 2);
-    expect(events.map((each) => each.moment)).toEqual(["start"]);
+    // The Red Pill's own install (BN4.3's 21:17:00): not levelling's choice, so the prior's D at once (ruling 1: "after
+    // a levelling install"; levelling weighs only (b) there, 3.85e10 s against 12 h 17 min), the figure not read.
+    at(3, 2, false);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install"]);
+    expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
+    expect(reads).toBe(0);
+    at(4, 2, false, 600);
+    // A levelling install (BN4.3's 09:18:21): the cycle's slow snapshot with only home rooted, levelling's target not
+    // yet, so it waits, said once.
+    at(11, 10, true);
+    figure = { notYet: "no levelling target rooted yet" };
+    at(12, 10, true);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling"]);
     expect(log.filter((line) => line.includes("waits for levelling's estimate after the install"))).toHaveLength(1);
-    // The first medium snapshot of the cycle (09:18:31): D levelling's own estimate there, 7,813 s, not the prior's.
+    // The next medium snapshot, the target rooted (09:18:31): D levelling's own estimate there, 7,813 s.
     figure = 7_813_000;
-    at(5, 2);
+    at(13, 10, true);
     expect(events.map((each) => [each.moment, each.stage, each.late])).toEqual([
       ["start", "start", false],
+      ["install", "The Red Pill installed", false],
+      ["levelling", "levelling", false],
       ["install", "The Red Pill installed", false],
     ]);
     expect(events.at(-1)?.terms[2]).toMatchObject({
@@ -746,23 +792,34 @@ describe("the brain's rule (#360)", () => {
     });
     // Levelling's own choice later in the cycle: no further read of the figure.
     const before = reads;
-    at(6, 2, 600);
-    at(7, 2, 540);
+    at(14, 10, true, 600);
     expect(reads).toBe(before);
-    // An install whose figure never comes: the wait's bound (13 min online), then the prior's, said in its source.
-    figure = LEVEL_AFTER_INSTALL_NOT_YET;
-    for (let minute = 11; minute <= 23; minute++) at(minute, 10);
-    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling"]);
-    at(24, 10);
-    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install"]);
+    // A levelling install whose figure never comes: the wait's bound (13 min online), then the prior's, said in its
+    // source and in the log with why.
+    figure = { notYet: "no levelling target rooted yet" };
+    for (let minute = 21; minute <= 33; minute++) at(minute, 20, true);
+    expect(events).toHaveLength(4);
+    at(34, 20, true);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install", "install"]);
     expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 3 * MINUTE });
     expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
-    // An install whose snapshots make none (BN2's gang route: no levelling figures): the prior's at once, no wait.
+    expect(log.filter((line) => line.includes("takes the prior's D"))).toEqual([
+      expect.stringMatching(/not to hand in 13 min online \(no levelling target rooted yet\)/),
+    ]);
+    // A levelling install whose snapshots make none: the prior's at once, no wait, said why.
     figure = null;
-    at(31, 30);
-    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install", "install"]);
+    at(41, 40, true);
+    expect(events.map((each) => each.moment)).toEqual([
+      "start",
+      "install",
+      "levelling",
+      "install",
+      "install",
+      "install",
+    ]);
     expect(events.at(-1)?.late).toBe(false);
     expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
+    expect(log.filter((line) => line.includes("takes the prior's D")).at(-1)).toMatch(/can't be made/);
   });
 
   test("once across a restart: the note carries the moments, the clock and the last estimate", () => {
@@ -1383,7 +1440,7 @@ describe("BN2's route, the gang's (#357's slice 3)", () => {
   });
 });
 
-test("levelling's first look (#382's review): a choice, or an estimate at levelling's moment while money waits; no other", () => {
+test("levelling's first look (#382's review, #432): a choice, money's wait for (d)'s income begun, or an estimate at levelling's moment; no other", () => {
   const event = (kind: string, atMs: number, detail: unknown) =>
     ({ id: atMs, kind, atMs, detail }) as unknown as Parameters<typeof levellingLookTimesOf>[0][number];
   expect(
@@ -1393,8 +1450,10 @@ test("levelling's first look (#382's review): a choice, or an estimate at levell
       event(DESTROY_ESTIMATED_EVENT_KIND, 3, { moment: "install" }),
       event(DESTROY_ESTIMATED_EVENT_KIND, 4, null),
       event("brainStarted", 5, {}),
+      // #432: the wait's start, the look with no estimate (none is made while money waits, so the moment comes later).
+      event(LEVELLING_INCOME_AWAITED_EVENT_KIND, 6, { detail: "money waits for (d)'s income" }),
     ]),
-  ).toEqual([1, 2]);
+  ).toEqual([1, 2, 6]);
 });
 
 describe("BN6's route, the Black Ops' (#398)", () => {

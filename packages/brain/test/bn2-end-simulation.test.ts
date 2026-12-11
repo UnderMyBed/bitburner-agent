@@ -297,7 +297,7 @@ test("BN2's end: the gang formed in BN2.1, the destroy held short of 15,000, the
   // levelling makes no choice before the destroy, and the candidate it would take meanwhile is no plan's). BN2.2: its
   // start, waiting for τ_g, goes as the gang forms (NiteSec joined by the harness at once: τ_g never measured, A none),
   // then the gang formed, A done, BC none while the fresh gang trains (the plan's time to earning said); D the prior's,
-  // BN2.1's, at 15,000, cautious (no levelling choice before BN2.1's destroy: pre-#336).
+  // BN2.1's, at 15,000, either way (levelling looked in time: money's wait for (d)'s income began, stored as its look).
   const estimates = stored(DESTROY_ESTIMATED_EVENT_KIND) as DestroyEstimateRecord[];
   const termsOf = (record: DestroyEstimateRecord | undefined) =>
     record?.terms.map((term) => [term.term, term.ms === null ? null : term.ms > 0 ? "some" : 0, term.label]);
@@ -320,15 +320,15 @@ test("BN2's end: the gang formed in BN2.1, the destroy held short of 15,000, the
     [
       ["A", null, "optimistic"],
       ["BC", null, "optimistic"],
-      ["D", "some", "cautious"],
+      ["D", "some", "either way"],
     ],
     [
       ["A", 0, "done"],
       ["BC", null, "optimistic"],
-      ["D", "some", "cautious"],
+      ["D", "some", "either way"],
     ],
   ]);
-  expect(estimates[2]?.terms[2]?.source).toMatch(/^the prior's \(BN2\.1\), pre-#336/);
+  expect(estimates[2]?.terms[2]?.source).toBe("the prior's (BN2.1)");
   expect(estimates[2]?.terms[1]?.source).toMatch(/^with the gang: \(3\)'s estimate not made .*\(#374\): none$/);
   expect(brain.logLines.filter((line) => line.startsWith("destroy estimate: none in BitNode"))).toEqual([]);
   expect(failures).toEqual([]);

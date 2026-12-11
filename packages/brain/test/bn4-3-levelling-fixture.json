@@ -1,13 +1,29 @@
 {
-  "about": "BN4.3 (2026-11-15), #432's hindcast: the snapshots at levelling's moment (08:34:45Z), its first choice (08:37:45Z) and the install (09:18:21Z, its first medium snapshot 09:18:31Z), from a read-only copy of the store taken 2026-12-10, pruned to the fields the brain's levelling functions read (checked to score the same as the whole snapshots); the brain's levellingChosen at 08:37:45 (event 6008) and the estimates it recorded (events 6006, 6046).",
+  "about": "BN4.3 (2026-11-15), #432's hindcast: the snapshots at levelling's moment (08:34:45Z), its first choice (08:37:45Z) and the install in the store's order (the new Agent's first medium snapshot 09:18:21.570Z, its static .633, slow .664, the next medium 09:18:31.593Z), from a read-only copy of the store taken 2026-12-10, pruned to the fields the brain's levelling functions read (./bn4-3-levelling-fixture.extract.ts, checked to score as the whole snapshots); the brain's levellingChosen at 08:37:45 (event 6008) and the estimates it recorded (events 6006, 6046).",
   "stored": {
-    "levellingMoment": { "atMs": 1794731685179, "onlineMs": 99041377, "dMs": 162646506.2266659, "neuroFluxLevels": 4 },
-    "install": { "atMs": 1794734301664, "onlineMs": 101718007, "dMs": 28881459 },
-    "prior": { "bitNode": "BN4.2", "dMs": 28881459, "requiredLevel": 9000 }
+    "levellingMoment": {
+      "atMs": 1794731685179,
+      "onlineMs": 99041377,
+      "dMs": 162646506.2266659,
+      "neuroFluxLevels": 4
+    },
+    "install": {
+      "atMs": 1794734301664,
+      "onlineMs": 101718007,
+      "dMs": 28881459
+    },
+    "prior": {
+      "bitNode": "BN4.2",
+      "dMs": 28881459,
+      "requiredLevel": 9000
+    }
   },
   "firstChoice": {
     "atMs": 1794731865666,
-    "money": { "expPerSecond": 1017993.9348789315, "atLevel": 5971 },
+    "money": {
+      "expPerSecond": 1017993.9348789315,
+      "atLevel": 5971
+    },
     "factor": null,
     "neuroFluxLevels": 9,
     "installAugmentations": [
@@ -1490,7 +1506,10 @@
             "Embedded Netburner Module Analyze Engine": 1,
             "The Red Pill": 1
           },
-          "ownedSF": { "1": 3, "4": 2 },
+          "ownedSF": {
+            "1": 3,
+            "4": 2
+          },
           "bitNodeOptions": {
             "sourceFileOverrides": {},
             "restrictHomePCUpgrade": false,
@@ -1563,88 +1582,498 @@
           "money": 469578835480.7046
         },
         "servers": [
-          { "hostname": "home", "hasAdminRights": true, "maxRam": 16777216, "hackDifficulty": 1 },
-          { "hostname": "n00dles", "hasAdminRights": true, "maxRam": 4, "hackDifficulty": 1 },
-          { "hostname": "foodnstuff", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 10 },
-          { "hostname": "sigma-cosmetics", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 3 },
-          { "hostname": "joesguns", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "hong-fang-tea", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "harakiri-sushi", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "iron-gym", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 10 },
-          { "hostname": "pserv-0", "hasAdminRights": true, "maxRam": 262144, "hackDifficulty": 1 },
-          { "hostname": "pserv-1", "hasAdminRights": true, "maxRam": 131072, "hackDifficulty": 1 },
-          { "hostname": "pserv-2", "hasAdminRights": true, "maxRam": 131072, "hackDifficulty": 1 },
-          { "hostname": "pserv-3", "hasAdminRights": true, "maxRam": 8192, "hackDifficulty": 1 },
-          { "hostname": "pserv-4", "hasAdminRights": true, "maxRam": 4096, "hackDifficulty": 1 },
-          { "hostname": "pserv-5", "hasAdminRights": true, "maxRam": 2048, "hackDifficulty": 1 },
-          { "hostname": "pserv-6", "hasAdminRights": true, "maxRam": 1024, "hackDifficulty": 1 },
-          { "hostname": "pserv-7", "hasAdminRights": true, "maxRam": 512, "hackDifficulty": 1 },
-          { "hostname": "pserv-8", "hasAdminRights": true, "maxRam": 256, "hackDifficulty": 1 },
-          { "hostname": "pserv-9", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "pserv-10", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "max-hardware", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 15 },
-          { "hostname": "CSEC", "hasAdminRights": true, "maxRam": 8, "hackDifficulty": 1 },
-          { "hostname": "zer0", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "nectar-net", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 20 },
-          { "hostname": "neo-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "silver-helix", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 30 },
-          { "hostname": "phantasy", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 20 },
-          { "hostname": "omega-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 32 },
-          { "hostname": "the-hub", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 12 },
-          { "hostname": "crush-fitness", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 35 },
-          { "hostname": "computek", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 57 },
-          { "hostname": "netlink", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 67 },
-          { "hostname": "johnson-ortho", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 62 },
-          { "hostname": "avmnite-02h", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "summit-uni", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 45 },
-          { "hostname": "I.I.I.I", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 1 },
-          { "hostname": "rothman-uni", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 53 },
-          { "hostname": "catalyst", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 66 },
-          { "hostname": "syscore", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 78 },
-          { "hostname": "zb-institute", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 75 },
-          { "hostname": "alpha-ent", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 55 },
-          { "hostname": "lexo-corp", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 62 },
-          { "hostname": "rho-construction", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 41 },
-          { "hostname": "aevum-police", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 72 },
-          { "hostname": "millenium-fitness", "hasAdminRights": true, "maxRam": 256, "hackDifficulty": 55 },
-          { "hostname": "galactic-cyber", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 55 },
-          { "hostname": "aerocorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 82 },
-          { "hostname": "global-pharm", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 82 },
-          { "hostname": "snap-fitness", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 56 },
-          { "hostname": "omnia", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 93 },
-          { "hostname": "unitalife", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 78 },
-          { "hostname": "deltaone", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 77 },
-          { "hostname": "zeus-med", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 78 },
-          { "hostname": "defcomm", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 91 },
-          { "hostname": "icarus", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 93 },
-          { "hostname": "univ-energy", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 86 },
-          { "hostname": "solaris", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 78 },
-          { "hostname": "infocomm", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 84 },
-          { "hostname": "taiyang-digital", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 72 },
-          { "hostname": "zb-def", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 62 },
-          { "hostname": "nova-med", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 76 },
-          { "hostname": "titan-labs", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 75 },
-          { "hostname": "run4theh111z", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "microdyne", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 67 },
-          { "hostname": "applied-energetics", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 61 },
-          { "hostname": "helios", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 85 },
-          { "hostname": "fulcrumtech", "hasAdminRights": true, "maxRam": 2048, "hackDifficulty": 83 },
-          { "hostname": "stormtech", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 91 },
-          { "hostname": "vitalife", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 81 },
-          { "hostname": "omnitek", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 93 },
-          { "hostname": "kuai-gong", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 96 },
-          { "hostname": "4sigma", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 75 },
-          { "hostname": ".", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 1 },
-          { "hostname": "b-and-a", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 76 },
-          { "hostname": "blade", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 96 },
-          { "hostname": "nwo", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "powerhouse-fitness", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 61 },
-          { "hostname": "clarkinc", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 61 },
-          { "hostname": "ecorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "The-Cave", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 1 },
-          { "hostname": "megacorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "fulcrumassets", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "w0r1d_d43m0n", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 1 }
+          {
+            "hostname": "home",
+            "hasAdminRights": true,
+            "maxRam": 16777216,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "n00dles",
+            "hasAdminRights": true,
+            "maxRam": 4,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "foodnstuff",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "sigma-cosmetics",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 3
+          },
+          {
+            "hostname": "joesguns",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "hong-fang-tea",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "harakiri-sushi",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "iron-gym",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "pserv-0",
+            "hasAdminRights": true,
+            "maxRam": 262144,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-1",
+            "hasAdminRights": true,
+            "maxRam": 131072,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-2",
+            "hasAdminRights": true,
+            "maxRam": 131072,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-3",
+            "hasAdminRights": true,
+            "maxRam": 8192,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-4",
+            "hasAdminRights": true,
+            "maxRam": 4096,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-5",
+            "hasAdminRights": true,
+            "maxRam": 2048,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-6",
+            "hasAdminRights": true,
+            "maxRam": 1024,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-7",
+            "hasAdminRights": true,
+            "maxRam": 512,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-8",
+            "hasAdminRights": true,
+            "maxRam": 256,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-9",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-10",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "max-hardware",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "CSEC",
+            "hasAdminRights": true,
+            "maxRam": 8,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "zer0",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "nectar-net",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "neo-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "silver-helix",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "phantasy",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "omega-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 32
+          },
+          {
+            "hostname": "the-hub",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 12
+          },
+          {
+            "hostname": "crush-fitness",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 35
+          },
+          {
+            "hostname": "computek",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "netlink",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 67
+          },
+          {
+            "hostname": "johnson-ortho",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "avmnite-02h",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "summit-uni",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 45
+          },
+          {
+            "hostname": "I.I.I.I",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "rothman-uni",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 53
+          },
+          {
+            "hostname": "catalyst",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 66
+          },
+          {
+            "hostname": "syscore",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "zb-institute",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "alpha-ent",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "lexo-corp",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "rho-construction",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 41
+          },
+          {
+            "hostname": "aevum-police",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 72
+          },
+          {
+            "hostname": "millenium-fitness",
+            "hasAdminRights": true,
+            "maxRam": 256,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "galactic-cyber",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "aerocorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "global-pharm",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "snap-fitness",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 56
+          },
+          {
+            "hostname": "omnia",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "unitalife",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "deltaone",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 77
+          },
+          {
+            "hostname": "zeus-med",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "defcomm",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 91
+          },
+          {
+            "hostname": "icarus",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "univ-energy",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 86
+          },
+          {
+            "hostname": "solaris",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "infocomm",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 84
+          },
+          {
+            "hostname": "taiyang-digital",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 72
+          },
+          {
+            "hostname": "zb-def",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "nova-med",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 76
+          },
+          {
+            "hostname": "titan-labs",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "run4theh111z",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "microdyne",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 67
+          },
+          {
+            "hostname": "applied-energetics",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "helios",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 85
+          },
+          {
+            "hostname": "fulcrumtech",
+            "hasAdminRights": true,
+            "maxRam": 2048,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "stormtech",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 91
+          },
+          {
+            "hostname": "vitalife",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 81
+          },
+          {
+            "hostname": "omnitek",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "kuai-gong",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "4sigma",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": ".",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "b-and-a",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 76
+          },
+          {
+            "hostname": "blade",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "nwo",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "powerhouse-fitness",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "clarkinc",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "ecorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "The-Cave",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "megacorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "fulcrumassets",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "w0r1d_d43m0n",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          }
         ]
       }
     },
@@ -1700,7 +2129,10 @@
             "Embedded Netburner Module Analyze Engine": 1,
             "The Red Pill": 1
           },
-          "ownedSF": { "1": 3, "4": 2 },
+          "ownedSF": {
+            "1": 3,
+            "4": 2
+          },
           "bitNodeOptions": {
             "sourceFileOverrides": {},
             "restrictHomePCUpgrade": false,
@@ -1773,88 +2205,986 @@
           "money": 36732762934974.414
         },
         "servers": [
-          { "hostname": "home", "hasAdminRights": true, "maxRam": 16777216, "hackDifficulty": 1 },
-          { "hostname": "n00dles", "hasAdminRights": true, "maxRam": 4, "hackDifficulty": 1 },
-          { "hostname": "foodnstuff", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 10 },
-          { "hostname": "sigma-cosmetics", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 3 },
-          { "hostname": "joesguns", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "hong-fang-tea", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "harakiri-sushi", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "iron-gym", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 10 },
-          { "hostname": "pserv-0", "hasAdminRights": true, "maxRam": 262144, "hackDifficulty": 1 },
-          { "hostname": "pserv-1", "hasAdminRights": true, "maxRam": 131072, "hackDifficulty": 1 },
-          { "hostname": "pserv-2", "hasAdminRights": true, "maxRam": 131072, "hackDifficulty": 1 },
-          { "hostname": "pserv-3", "hasAdminRights": true, "maxRam": 8192, "hackDifficulty": 1 },
-          { "hostname": "pserv-4", "hasAdminRights": true, "maxRam": 4096, "hackDifficulty": 1 },
-          { "hostname": "pserv-5", "hasAdminRights": true, "maxRam": 2048, "hackDifficulty": 1 },
-          { "hostname": "pserv-6", "hasAdminRights": true, "maxRam": 1024, "hackDifficulty": 1 },
-          { "hostname": "pserv-7", "hasAdminRights": true, "maxRam": 512, "hackDifficulty": 1 },
-          { "hostname": "pserv-8", "hasAdminRights": true, "maxRam": 256, "hackDifficulty": 1 },
-          { "hostname": "pserv-9", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "pserv-10", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "max-hardware", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 15 },
-          { "hostname": "CSEC", "hasAdminRights": true, "maxRam": 8, "hackDifficulty": 1 },
-          { "hostname": "zer0", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "nectar-net", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 20 },
-          { "hostname": "neo-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "silver-helix", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 30 },
-          { "hostname": "phantasy", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 20 },
-          { "hostname": "omega-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 32 },
-          { "hostname": "the-hub", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 12 },
-          { "hostname": "crush-fitness", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 35 },
-          { "hostname": "computek", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 57 },
-          { "hostname": "netlink", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 67 },
-          { "hostname": "johnson-ortho", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 62 },
-          { "hostname": "avmnite-02h", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "summit-uni", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 45 },
-          { "hostname": "I.I.I.I", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 1 },
-          { "hostname": "rothman-uni", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 53 },
-          { "hostname": "catalyst", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 66 },
-          { "hostname": "syscore", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 78 },
-          { "hostname": "zb-institute", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 75 },
-          { "hostname": "alpha-ent", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 55 },
-          { "hostname": "lexo-corp", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 62 },
-          { "hostname": "rho-construction", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 41 },
-          { "hostname": "aevum-police", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 72 },
-          { "hostname": "millenium-fitness", "hasAdminRights": true, "maxRam": 256, "hackDifficulty": 55 },
-          { "hostname": "galactic-cyber", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 55 },
-          { "hostname": "aerocorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 82 },
-          { "hostname": "global-pharm", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 82 },
-          { "hostname": "snap-fitness", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 56 },
-          { "hostname": "omnia", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 93 },
-          { "hostname": "unitalife", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 78 },
-          { "hostname": "deltaone", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 77 },
-          { "hostname": "zeus-med", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 78 },
-          { "hostname": "defcomm", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 91 },
-          { "hostname": "icarus", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 93 },
-          { "hostname": "univ-energy", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 86 },
-          { "hostname": "solaris", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 78 },
-          { "hostname": "infocomm", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 84 },
-          { "hostname": "taiyang-digital", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 72 },
-          { "hostname": "zb-def", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 62 },
-          { "hostname": "nova-med", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 76 },
-          { "hostname": "titan-labs", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 75 },
-          { "hostname": "run4theh111z", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 1 },
-          { "hostname": "microdyne", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 67 },
-          { "hostname": "applied-energetics", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 61 },
-          { "hostname": "helios", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 85 },
-          { "hostname": "fulcrumtech", "hasAdminRights": true, "maxRam": 2048, "hackDifficulty": 83 },
-          { "hostname": "stormtech", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 91 },
-          { "hostname": "vitalife", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 81 },
-          { "hostname": "omnitek", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 93 },
-          { "hostname": "kuai-gong", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 96 },
-          { "hostname": "4sigma", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 75 },
-          { "hostname": ".", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 1 },
-          { "hostname": "b-and-a", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 25.284 },
-          { "hostname": "blade", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 96 },
-          { "hostname": "nwo", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "powerhouse-fitness", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 61 },
-          { "hostname": "clarkinc", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 61 },
-          { "hostname": "ecorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "The-Cave", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 1 },
-          { "hostname": "megacorp", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "fulcrumassets", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "w0r1d_d43m0n", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 1 }
+          {
+            "hostname": "home",
+            "hasAdminRights": true,
+            "maxRam": 16777216,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "n00dles",
+            "hasAdminRights": true,
+            "maxRam": 4,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "foodnstuff",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "sigma-cosmetics",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 3
+          },
+          {
+            "hostname": "joesguns",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "hong-fang-tea",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "harakiri-sushi",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "iron-gym",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "pserv-0",
+            "hasAdminRights": true,
+            "maxRam": 262144,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-1",
+            "hasAdminRights": true,
+            "maxRam": 131072,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-2",
+            "hasAdminRights": true,
+            "maxRam": 131072,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-3",
+            "hasAdminRights": true,
+            "maxRam": 8192,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-4",
+            "hasAdminRights": true,
+            "maxRam": 4096,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-5",
+            "hasAdminRights": true,
+            "maxRam": 2048,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-6",
+            "hasAdminRights": true,
+            "maxRam": 1024,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-7",
+            "hasAdminRights": true,
+            "maxRam": 512,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-8",
+            "hasAdminRights": true,
+            "maxRam": 256,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-9",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "pserv-10",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "max-hardware",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "CSEC",
+            "hasAdminRights": true,
+            "maxRam": 8,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "zer0",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "nectar-net",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "neo-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "silver-helix",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "phantasy",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "omega-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 32
+          },
+          {
+            "hostname": "the-hub",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 12
+          },
+          {
+            "hostname": "crush-fitness",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 35
+          },
+          {
+            "hostname": "computek",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "netlink",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 67
+          },
+          {
+            "hostname": "johnson-ortho",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "avmnite-02h",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "summit-uni",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 45
+          },
+          {
+            "hostname": "I.I.I.I",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "rothman-uni",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 53
+          },
+          {
+            "hostname": "catalyst",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 66
+          },
+          {
+            "hostname": "syscore",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "zb-institute",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "alpha-ent",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "lexo-corp",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "rho-construction",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 41
+          },
+          {
+            "hostname": "aevum-police",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 72
+          },
+          {
+            "hostname": "millenium-fitness",
+            "hasAdminRights": true,
+            "maxRam": 256,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "galactic-cyber",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "aerocorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "global-pharm",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "snap-fitness",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 56
+          },
+          {
+            "hostname": "omnia",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "unitalife",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "deltaone",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 77
+          },
+          {
+            "hostname": "zeus-med",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "defcomm",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 91
+          },
+          {
+            "hostname": "icarus",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "univ-energy",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 86
+          },
+          {
+            "hostname": "solaris",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "infocomm",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 84
+          },
+          {
+            "hostname": "taiyang-digital",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 72
+          },
+          {
+            "hostname": "zb-def",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 62
+          },
+          {
+            "hostname": "nova-med",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 76
+          },
+          {
+            "hostname": "titan-labs",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "run4theh111z",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "microdyne",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 67
+          },
+          {
+            "hostname": "applied-energetics",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "helios",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 85
+          },
+          {
+            "hostname": "fulcrumtech",
+            "hasAdminRights": true,
+            "maxRam": 2048,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "stormtech",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 91
+          },
+          {
+            "hostname": "vitalife",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 81
+          },
+          {
+            "hostname": "omnitek",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 93
+          },
+          {
+            "hostname": "kuai-gong",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "4sigma",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": ".",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "b-and-a",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 25.284
+          },
+          {
+            "hostname": "blade",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "nwo",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "powerhouse-fitness",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "clarkinc",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 61
+          },
+          {
+            "hostname": "ecorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "The-Cave",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "megacorp",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "fulcrumassets",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "w0r1d_d43m0n",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          }
+        ]
+      }
+    },
+    "mediumInstallFirst": {
+      "receivedAt": "2026-11-15T09:18:21.570Z",
+      "gameTimeMs": 1794734301539,
+      "data": {
+        "player": {
+          "skills": {
+            "hacking": 11,
+            "strength": 4,
+            "defense": 5,
+            "dexterity": 4,
+            "agility": 2,
+            "charisma": 4,
+            "intelligence": 0
+          },
+          "exp": {
+            "hacking": 0,
+            "strength": 0,
+            "defense": 0,
+            "dexterity": 0,
+            "agility": 0,
+            "charisma": 0,
+            "intelligence": 0
+          },
+          "mults": {
+            "hacking_chance": 5.351209107181787,
+            "hacking_speed": 4.580568521105198,
+            "hacking_money": 25.778075505463185,
+            "hacking_grow": 6.146608615044802,
+            "hacking": 11.721749683342678,
+            "hacking_exp": 19.64195164394255,
+            "strength": 4.862550464231923,
+            "strength_exp": 4.265395144063088,
+            "defense": 5.919626652108427,
+            "defense_exp": 4.265395144063088,
+            "dexterity": 4.926531391392866,
+            "dexterity_exp": 4.265395144063088,
+            "agility": 2.950372135221503,
+            "agility_exp": 4.265395144063088,
+            "charisma": 4.5551614714026805,
+            "charisma_exp": 4.506656556899157,
+            "hacknet_node_money": 2.809878224020481,
+            "hacknet_node_purchase_cost": 0.3558873090838646,
+            "hacknet_node_ram_cost": 0.3558873090838646,
+            "hacknet_node_core_cost": 0.3558873090838646,
+            "hacknet_node_level_cost": 0.3558873090838646,
+            "company_rep": 5.4191845305321555,
+            "faction_rep": 3.554495953385905,
+            "work_money": 3.0908660464225286,
+            "crime_success": 3.512347780025601,
+            "crime_money": 3.0908660464225295,
+            "dnet_money": 1,
+            "bladeburner_max_stamina": 1,
+            "bladeburner_stamina_gain": 1,
+            "bladeburner_analysis": 1,
+            "bladeburner_success_chance": 1
+          },
+          "money": 1001262
+        },
+        "servers": [
+          {
+            "hostname": "home",
+            "hasAdminRights": true,
+            "maxRam": 16777216,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "n00dles",
+            "hasAdminRights": false,
+            "maxRam": 4,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "foodnstuff",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "sigma-cosmetics",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "joesguns",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "hong-fang-tea",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "harakiri-sushi",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "iron-gym",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "nectar-net",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "CSEC",
+            "hasAdminRights": false,
+            "maxRam": 8,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "zer0",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "max-hardware",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "silver-helix",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "omega-net",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "neo-net",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "phantasy",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "the-hub",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 37
+          },
+          {
+            "hostname": "johnson-ortho",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 42
+          },
+          {
+            "hostname": "avmnite-02h",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "netlink",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "computek",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "crush-fitness",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 38
+          },
+          {
+            "hostname": "summit-uni",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "syscore",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "catalyst",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 64
+          },
+          {
+            "hostname": "I.I.I.I",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "rothman-uni",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 48
+          },
+          {
+            "hostname": "zb-institute",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "alpha-ent",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 53
+          },
+          {
+            "hostname": "millenium-fitness",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 51
+          },
+          {
+            "hostname": "rho-construction",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "lexo-corp",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 79
+          },
+          {
+            "hostname": "aevum-police",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 70
+          },
+          {
+            "hostname": "global-pharm",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 80
+          },
+          {
+            "hostname": "galactic-cyber",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 58
+          },
+          {
+            "hostname": "aerocorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "snap-fitness",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 40
+          },
+          {
+            "hostname": "omnia",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 85
+          },
+          {
+            "hostname": "deltaone",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "unitalife",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "icarus",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 87
+          },
+          {
+            "hostname": "univ-energy",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 81
+          },
+          {
+            "hostname": "zeus-med",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 87
+          },
+          {
+            "hostname": "defcomm",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "solaris",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 76
+          },
+          {
+            "hostname": "taiyang-digital",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 70
+          },
+          {
+            "hostname": "zb-def",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 59
+          },
+          {
+            "hostname": "nova-med",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "infocomm",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "titan-labs",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "applied-energetics",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 64
+          },
+          {
+            "hostname": "run4theh111z",
+            "hasAdminRights": false,
+            "maxRam": 512,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "microdyne",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 69
+          },
+          {
+            "hostname": "fulcrumtech",
+            "hasAdminRights": false,
+            "maxRam": 512,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "helios",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 86
+          },
+          {
+            "hostname": "stormtech",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 89
+          },
+          {
+            "hostname": "vitalife",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 80
+          },
+          {
+            "hostname": ".",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "kuai-gong",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 98
+          },
+          {
+            "hostname": "omnitek",
+            "hasAdminRights": false,
+            "maxRam": 256,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "4sigma",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "powerhouse-fitness",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "b-and-a",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "blade",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 94
+          },
+          {
+            "hostname": "nwo",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "clarkinc",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 54
+          },
+          {
+            "hostname": "fulcrumassets",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "ecorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "megacorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "The-Cave",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "w0r1d_d43m0n",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          }
         ]
       }
     },
@@ -1913,7 +3243,10 @@
             "Embedded Netburner Module Core V3 Upgrade": 1,
             "BitRunners Neurolink": 1
           },
-          "ownedSF": { "1": 3, "4": 2 },
+          "ownedSF": {
+            "1": 3,
+            "4": 2
+          },
           "bitNodeOptions": {
             "sourceFileOverrides": {},
             "restrictHomePCUpgrade": false,
@@ -1986,77 +3319,432 @@
           "money": 801262
         },
         "servers": [
-          { "hostname": "home", "hasAdminRights": true, "maxRam": 16777216, "hackDifficulty": 1 },
-          { "hostname": "n00dles", "hasAdminRights": true, "maxRam": 4, "hackDifficulty": 1 },
-          { "hostname": "foodnstuff", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 10 },
-          { "hostname": "sigma-cosmetics", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 10 },
-          { "hostname": "joesguns", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "hong-fang-tea", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "harakiri-sushi", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 15 },
-          { "hostname": "iron-gym", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 30 },
-          { "hostname": "nectar-net", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 20 },
-          { "hostname": "CSEC", "hasAdminRights": true, "maxRam": 8, "hackDifficulty": 1 },
-          { "hostname": "zer0", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "max-hardware", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 15 },
-          { "hostname": "silver-helix", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 30 },
-          { "hostname": "omega-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "neo-net", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 25 },
-          { "hostname": "phantasy", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 20 },
-          { "hostname": "the-hub", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 37 },
-          { "hostname": "johnson-ortho", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 42 },
-          { "hostname": "avmnite-02h", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 1 },
-          { "hostname": "netlink", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 63 },
-          { "hostname": "computek", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 63 },
-          { "hostname": "crush-fitness", "hasAdminRights": true, "maxRam": 0, "hackDifficulty": 38 },
-          { "hostname": "summit-uni", "hasAdminRights": true, "maxRam": 32, "hackDifficulty": 55 },
-          { "hostname": "syscore", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 75 },
-          { "hostname": "catalyst", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 64 },
-          { "hostname": "I.I.I.I", "hasAdminRights": true, "maxRam": 16, "hackDifficulty": 1 },
-          { "hostname": "rothman-uni", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 48 },
-          { "hostname": "zb-institute", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 83 },
-          { "hostname": "alpha-ent", "hasAdminRights": false, "maxRam": 128, "hackDifficulty": 53 },
-          { "hostname": "millenium-fitness", "hasAdminRights": true, "maxRam": 128, "hackDifficulty": 51 },
-          { "hostname": "rho-construction", "hasAdminRights": true, "maxRam": 64, "hackDifficulty": 57 },
-          { "hostname": "lexo-corp", "hasAdminRights": false, "maxRam": 16, "hackDifficulty": 79 },
-          { "hostname": "aevum-police", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 70 },
-          { "hostname": "global-pharm", "hasAdminRights": false, "maxRam": 32, "hackDifficulty": 80 },
-          { "hostname": "galactic-cyber", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 58 },
-          { "hostname": "aerocorp", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 82 },
-          { "hostname": "snap-fitness", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 40 },
-          { "hostname": "omnia", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 85 },
-          { "hostname": "deltaone", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 83 },
-          { "hostname": "unitalife", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 78 },
-          { "hostname": "icarus", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 87 },
-          { "hostname": "univ-energy", "hasAdminRights": false, "maxRam": 32, "hackDifficulty": 81 },
-          { "hostname": "zeus-med", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 87 },
-          { "hostname": "defcomm", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 96 },
-          { "hostname": "solaris", "hasAdminRights": false, "maxRam": 16, "hackDifficulty": 76 },
-          { "hostname": "taiyang-digital", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 70 },
-          { "hostname": "zb-def", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 59 },
-          { "hostname": "nova-med", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 78 },
-          { "hostname": "infocomm", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 82 },
-          { "hostname": "titan-labs", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 75 },
-          { "hostname": "applied-energetics", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 64 },
-          { "hostname": "run4theh111z", "hasAdminRights": false, "maxRam": 512, "hackDifficulty": 1 },
-          { "hostname": "microdyne", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 69 },
-          { "hostname": "fulcrumtech", "hasAdminRights": false, "maxRam": 512, "hackDifficulty": 96 },
-          { "hostname": "helios", "hasAdminRights": false, "maxRam": 128, "hackDifficulty": 86 },
-          { "hostname": "stormtech", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 89 },
-          { "hostname": "vitalife", "hasAdminRights": false, "maxRam": 64, "hackDifficulty": 80 },
-          { "hostname": ".", "hasAdminRights": false, "maxRam": 16, "hackDifficulty": 1 },
-          { "hostname": "kuai-gong", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 98 },
-          { "hostname": "omnitek", "hasAdminRights": false, "maxRam": 256, "hackDifficulty": 99 },
-          { "hostname": "4sigma", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 57 },
-          { "hostname": "powerhouse-fitness", "hasAdminRights": false, "maxRam": 16, "hackDifficulty": 63 },
-          { "hostname": "b-and-a", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 83 },
-          { "hostname": "blade", "hasAdminRights": false, "maxRam": 32, "hackDifficulty": 94 },
-          { "hostname": "nwo", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "clarkinc", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 54 },
-          { "hostname": "fulcrumassets", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "ecorp", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "megacorp", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 99 },
-          { "hostname": "The-Cave", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 1 },
-          { "hostname": "w0r1d_d43m0n", "hasAdminRights": false, "maxRam": 0, "hackDifficulty": 1 }
+          {
+            "hostname": "home",
+            "hasAdminRights": true,
+            "maxRam": 16777216,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "n00dles",
+            "hasAdminRights": true,
+            "maxRam": 4,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "foodnstuff",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "sigma-cosmetics",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 10
+          },
+          {
+            "hostname": "joesguns",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "hong-fang-tea",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "harakiri-sushi",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "iron-gym",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "nectar-net",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "CSEC",
+            "hasAdminRights": true,
+            "maxRam": 8,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "zer0",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "max-hardware",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 15
+          },
+          {
+            "hostname": "silver-helix",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 30
+          },
+          {
+            "hostname": "omega-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "neo-net",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 25
+          },
+          {
+            "hostname": "phantasy",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 20
+          },
+          {
+            "hostname": "the-hub",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 37
+          },
+          {
+            "hostname": "johnson-ortho",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 42
+          },
+          {
+            "hostname": "avmnite-02h",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "netlink",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "computek",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "crush-fitness",
+            "hasAdminRights": true,
+            "maxRam": 0,
+            "hackDifficulty": 38
+          },
+          {
+            "hostname": "summit-uni",
+            "hasAdminRights": true,
+            "maxRam": 32,
+            "hackDifficulty": 55
+          },
+          {
+            "hostname": "syscore",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "catalyst",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 64
+          },
+          {
+            "hostname": "I.I.I.I",
+            "hasAdminRights": true,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "rothman-uni",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 48
+          },
+          {
+            "hostname": "zb-institute",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "alpha-ent",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 53
+          },
+          {
+            "hostname": "millenium-fitness",
+            "hasAdminRights": true,
+            "maxRam": 128,
+            "hackDifficulty": 51
+          },
+          {
+            "hostname": "rho-construction",
+            "hasAdminRights": true,
+            "maxRam": 64,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "lexo-corp",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 79
+          },
+          {
+            "hostname": "aevum-police",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 70
+          },
+          {
+            "hostname": "global-pharm",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 80
+          },
+          {
+            "hostname": "galactic-cyber",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 58
+          },
+          {
+            "hostname": "aerocorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "snap-fitness",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 40
+          },
+          {
+            "hostname": "omnia",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 85
+          },
+          {
+            "hostname": "deltaone",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "unitalife",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "icarus",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 87
+          },
+          {
+            "hostname": "univ-energy",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 81
+          },
+          {
+            "hostname": "zeus-med",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 87
+          },
+          {
+            "hostname": "defcomm",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "solaris",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 76
+          },
+          {
+            "hostname": "taiyang-digital",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 70
+          },
+          {
+            "hostname": "zb-def",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 59
+          },
+          {
+            "hostname": "nova-med",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 78
+          },
+          {
+            "hostname": "infocomm",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 82
+          },
+          {
+            "hostname": "titan-labs",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 75
+          },
+          {
+            "hostname": "applied-energetics",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 64
+          },
+          {
+            "hostname": "run4theh111z",
+            "hasAdminRights": false,
+            "maxRam": 512,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "microdyne",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 69
+          },
+          {
+            "hostname": "fulcrumtech",
+            "hasAdminRights": false,
+            "maxRam": 512,
+            "hackDifficulty": 96
+          },
+          {
+            "hostname": "helios",
+            "hasAdminRights": false,
+            "maxRam": 128,
+            "hackDifficulty": 86
+          },
+          {
+            "hostname": "stormtech",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 89
+          },
+          {
+            "hostname": "vitalife",
+            "hasAdminRights": false,
+            "maxRam": 64,
+            "hackDifficulty": 80
+          },
+          {
+            "hostname": ".",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "kuai-gong",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 98
+          },
+          {
+            "hostname": "omnitek",
+            "hasAdminRights": false,
+            "maxRam": 256,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "4sigma",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 57
+          },
+          {
+            "hostname": "powerhouse-fitness",
+            "hasAdminRights": false,
+            "maxRam": 16,
+            "hackDifficulty": 63
+          },
+          {
+            "hostname": "b-and-a",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 83
+          },
+          {
+            "hostname": "blade",
+            "hasAdminRights": false,
+            "maxRam": 32,
+            "hackDifficulty": 94
+          },
+          {
+            "hostname": "nwo",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "clarkinc",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 54
+          },
+          {
+            "hostname": "fulcrumassets",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "ecorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "megacorp",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 99
+          },
+          {
+            "hostname": "The-Cave",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          },
+          {
+            "hostname": "w0r1d_d43m0n",
+            "hasAdminRights": false,
+            "maxRam": 0,
+            "hackDifficulty": 1
+          }
         ]
       }
     }
