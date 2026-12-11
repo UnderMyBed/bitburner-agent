@@ -822,6 +822,57 @@ describe("the brain's rule (#360)", () => {
     expect(log.filter((line) => line.includes("takes the prior's D")).at(-1)).toMatch(/can't be made/);
   });
 
+  test("after a levelling install (#432), a restart mid-wait: the row kept, out with the figure or past the bound with the prior, said; a destroy dropping one, said", () => {
+    let figure: ReturnType<typeof levelAfterInstallMsOf> = { notYet: "no levelling target rooted yet" };
+    // A restarted brain's levelling rule has no mark (`levellingInstall` false): the note's wait says it's levelling's.
+    const at = (rule: DestroyEstimateRule, minute: number, aug: number, levellingInstall: boolean, node = 0) =>
+      rule.update({
+        slowData: slow(minute, resetInfo(node, aug, 1, { 1: 2 }, augs(36, { redPill: true }))),
+        slowGameTimeMs: m(minute),
+        slowAtMs: m(minute),
+        factionChoice: null,
+        levelling: levellingView(undefined),
+        nowMs: m(minute),
+        levellingInstall,
+        levelAfterInstall: () => figure,
+      });
+    const first = ruleOf();
+    update(first.rule, 1, 0, 0);
+    // BN4.3's 09:18:21: the levelling install waits; the brain restarts before the target is rooted.
+    at(first.rule, 11, 10, true);
+    expect(first.events.map((each) => each.moment)).toEqual(["start"]);
+    const second = ruleOf();
+    at(second.rule, 12, 10, false);
+    expect(second.events).toEqual([]);
+    // 09:18:31's figure, after the restart: the install's row with it, its estimate said in the log.
+    figure = 7_813_000;
+    at(second.rule, 13, 10, false);
+    expect(second.events.map((each) => each.moment)).toEqual(["install"]);
+    expect(second.events.at(-1)?.terms[2]).toMatchObject({
+      ms: 7_813_000,
+      source: expect.stringMatching(/^levelling's estimate after the install \(#432\)/),
+    });
+    expect(second.log).toEqual([expect.stringMatching(/^destroy estimate: the destroy \(#360\), at install /)]);
+    // Another levelling install, a restart, and no figure: past the bound, the prior's, said why.
+    figure = { notYet: "no levelling target rooted yet" };
+    at(second.rule, 21, 20, true);
+    const third = ruleOf();
+    for (let minute = 22; minute <= 33; minute++) at(third.rule, minute, 20, false);
+    expect(third.events).toEqual([]);
+    at(third.rule, 34, 20, false);
+    expect(third.events.map((each) => each.moment)).toEqual(["install"]);
+    expect(third.events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
+    expect(third.log.filter((line) => line.includes("takes the prior's D"))).toEqual([
+      expect.stringMatching(/not to hand in 13 min online \(no levelling target rooted yet\)/),
+    ]);
+    // A levelling install still waiting at the destroy (the next BitNode's first slow snapshot): dropped, said.
+    at(third.rule, 41, 40, true);
+    at(third.rule, 50, 50, false, 50);
+    expect(third.log.filter((line) => line.includes("dropped"))).toEqual([
+      "destroy estimate: the install dropped, still waiting for its figure at the BitNode's end (#357, #398, #432)",
+    ]);
+  });
+
   test("once across a restart: the note carries the moments, the clock and the last estimate", () => {
     const first = ruleOf();
     for (let minute = 1; minute <= 5; minute++) update(first.rule, minute, 0, 0);
