@@ -16,9 +16,11 @@
 //   of the BitNode (the hindcast has that start or install); a save loaded,
 //   an earlier `lastAugReset`, isn't estimated again.
 // - Levelling (#432): its first choice is the choice made, not the candidate money holds on while it waits for (d)'s
-//   income (`levellingEstimateMs`); and after an install with The Red Pill installed, D is levelling's own estimate at
-//   the multipliers the install left plus the re-root (the controller's `levelAfterInstall`), so the install's estimate
-//   waits for the cycle's first medium snapshot, `DESTROY_ROUTE_WAIT_MS` online at most (past it, the prior's D).
+//   income (`levellingEstimateMs`; the wait's start is stored as levelling's look, so a prior's label holds); and after
+//   an install of levelling's choice (the levelling rule's `levellingInstallCycle`; The Red Pill's own install keeps the
+//   prior), D is levelling's own estimate at the multipliers the install left plus the re-root (the controller's
+//   `levelAfterInstall`), so the install's estimate waits for a medium snapshot of the cycle with a levelling target
+//   rooted, `LEVEL_AFTER_INSTALL_WAIT_MS` online at most (past it, or none to be made, the prior's D, said why).
 // - Daedalus's route (BN1, BN4, BN5), BN2's gang (#357's slice 3) and BN6's Black Ops (#398: core's
 //   `DESTROY_ESTIMATE_BITNODES`, `destroyRouteOf`): in another BitNode, no estimate, said once in the log.
 // - BN6, the Black Ops' route (#398): one term, BO, the route's time from the reading (the World Daemon's path's,
@@ -74,7 +76,13 @@ import {
 import { bitNodeLabel } from "./cycle-report.ts";
 import type { GangStallStretch } from "./gang-stalls.ts";
 import { formatDuration } from "./gap-report.ts";
-import { LEVEL_AFTER_INSTALL_NOT_YET, LEVELLING_CHOSEN_EVENT_KIND, type LevellingView } from "./levelling.ts";
+import {
+  LEVELLING_CHOSEN_EVENT_KIND,
+  LEVELLING_INCOME_AWAITED_EVENT_KIND,
+  type LevelAfterInstallNotYet,
+  type LevellingView,
+  levelAfterInstallNotYet,
+} from "./levelling.ts";
 import type { Environment, StoredEvent, TelemetryStore } from "./telemetry-store.ts";
 import { HACKING_EXP_WINDOW_MS } from "./world-daemon.ts";
 
@@ -91,6 +99,15 @@ export const DESTROY_ESTIMATE_SETTING = "destroyEstimate.last";
  * Past it, made with the term none, said so.
  */
 export const DESTROY_ROUTE_WAIT_MS = HACKING_EXP_WINDOW_MS + AUGMENTATION_SLOW_GAP_MS;
+/**
+ * After a levelling install (#432), the longest the install's estimate waits for levelling's figure, online: the route
+ * waits' bound, `DESTROY_ROUTE_WAIT_MS` (13 min), borrowed, not derived for this wait. The figure needs one medium
+ * snapshot of the cycle with a levelling target rooted, every 10 s; in the store's three installs with The Red Pill
+ * installed (2026-11-11 15:07:06, 2026-11-13 21:17:00, 2026-11-15 09:18:21) it was the new Agent's second, 10 s after
+ * the cycle's first slow snapshot. So the bound matters only where the Agent roots none, and bounds how late the
+ * install's row can come.
+ */
+export const LEVEL_AFTER_INSTALL_WAIT_MS = DESTROY_ROUTE_WAIT_MS;
 
 /**
  * Where an estimate is made: the BitNode's start, an install, Daedalus joined, BN2's gang formed (#357), levelling's
@@ -337,7 +354,12 @@ export function readDestroySeed(store: TelemetryStore, environment: Environment,
       environment,
       sinceMs: 0,
       untilMs: Number.MAX_SAFE_INTEGER,
-      kinds: [...CAMPAIGN_EVENT_KINDS, LEVELLING_CHOSEN_EVENT_KIND, DESTROY_ESTIMATED_EVENT_KIND],
+      kinds: [
+        ...CAMPAIGN_EVENT_KINDS,
+        LEVELLING_CHOSEN_EVENT_KIND,
+        LEVELLING_INCOME_AWAITED_EVENT_KIND,
+        DESTROY_ESTIMATED_EVENT_KIND,
+      ],
     });
   });
   fold.add({ id: 0, release: "", ...live });
@@ -513,13 +535,18 @@ export interface DestroyEstimateInputs {
    */
   levelFromMultipliers?: (() => number | null) | null;
   /**
-   * D after a levelling install (#432, the levelling rule's `levelAfterInstallMsOf`): levelling's own estimate at the
-   * multipliers the install left, plus the re-root, ms; `LEVEL_AFTER_INSTALL_NOT_YET` not to hand yet (no medium
-   * snapshot of the cycle: the estimate waits for it), null not to be made from the cycle's snapshots (the prior's D,
-   * at once). Called only at an install's moment with The Red Pill installed, before levelling's choice in the cycle.
-   * Absent, none (the prior's D then, at once).
+   * The cycle began with an install of levelling's choice (#432, the levelling rule's `levellingInstallCycle`). Absent
+   * or false, not: The Red Pill's own install, or A6's, keeps the prior's D (ruling 1: "after a levelling install").
    */
-  levelAfterInstall?: (() => number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET) | null;
+  levellingInstall?: boolean;
+  /**
+   * D after a levelling install (#432, ./levelling.ts's `levelAfterInstallMsOf`): levelling's own estimate at the
+   * multipliers the install left, plus the re-root, ms; not yet, with why (no medium snapshot of the cycle, or no
+   * levelling target rooted yet: the estimate waits for it); null, none to be made from the cycle's snapshots (the
+   * prior's D, at once). Called only at a levelling install's moment, before levelling's choice in the cycle. Absent,
+   * none (the prior's D then, at once).
+   */
+  levelAfterInstall?: (() => number | null | LevelAfterInstallNotYet) | null;
 }
 
 interface ResetFacts {
@@ -660,14 +687,15 @@ export class DestroyEstimateRule {
     const daedalus = factionReadingOf(inputs.slowData)?.state?.joined.find((faction) => faction.name === DAEDALUS);
     // Levelling's chosen candidate's estimate (#336), and (#432) its estimate after an install, read once an update.
     const levellingMs = levellingEstimateMs(inputs.levelling);
-    let afterInstallRead: { ms: number | null | typeof LEVEL_AFTER_INSTALL_NOT_YET } | null = null;
+    const levellingInstall = inputs.levellingInstall === true && redPillInstalled;
+    let afterInstallRead: { ms: number | null | LevelAfterInstallNotYet } | null = null;
     const afterInstall = () => {
       afterInstallRead ??= { ms: inputs.levelAfterInstall?.() ?? null };
       return afterInstallRead.ms;
     };
     const afterInstallMs = () => {
       const ms = afterInstall();
-      return ms === LEVEL_AFTER_INSTALL_NOT_YET ? null : ms;
+      return levelAfterInstallNotYet(ms) ? null : ms;
     };
     // Each estimate to make: its moment, `late` (an install the brain saw late: down at it, its first slow snapshot
     // more than a slow gap after it), and in BN2 whether the gang had formed for it.
@@ -695,20 +723,20 @@ export class DestroyEstimateRule {
       if (note.pending !== null) {
         this.#log(
           `destroy estimate: the ${note.pending.moment} in BN${facts.currentNode} dropped, still waiting for its figure ` +
-            "at the next cycle (#357, #398)",
+            "at the next cycle (#357, #398, #432)",
         );
       }
       note = { ...note, lastAugReset: facts.lastAugReset, pending: null };
       changed = true;
       // BN2 short of The Red Pill, or BN6 before the division's reading (#398): it waits for its route's figure, kept in
       // the note (a restart keeps it).
-      // After an install with The Red Pill installed (#432), before levelling's choice in the cycle: D is levelling's own
-      // estimate at the multipliers the install left, made from the cycle's first medium snapshot, which comes after
-      // its first slow one (the Agent restarted with the install): it waits for it, below.
+      // After an install of levelling's choice (#432), before its choice in the cycle: D is levelling's own estimate at
+      // the multipliers the install left, made from a medium snapshot of the cycle with a levelling target rooted. The
+      // new Agent's first has only home rooted (BN4.3's 09:18:21.570, before the cycle's first slow one): it waits.
       const levelWait =
         route !== "blackOps" &&
         moment === "install" &&
-        redPillInstalled &&
+        levellingInstall &&
         levellingMs === null &&
         (inputs.levelAfterInstall ?? null) !== null;
       if (
@@ -720,26 +748,37 @@ export class DestroyEstimateRule {
         note = { ...note, pending: waiting };
       } else moments.push({ moment, late, formed: formedBefore || formedNow });
     }
-    // After a levelling install (#432): the cycle's estimate waiting goes once the cycle's snapshots are to hand (with
-    // levelling's estimate after the install, or none to be made from them: the prior's D), levelling has chosen, or the
-    // bound is past (then with the prior's D, said in its source).
+    // After a levelling install (#432): the cycle's estimate waiting goes with levelling's figure, once levelling has
+    // chosen, or with the prior's D where none can be made from the cycle's snapshots or the bound is past (said why).
     let levelWaiting = false;
-    if (route !== "blackOps" && redPillInstalled && note.pending !== null) {
+    if (route !== "blackOps" && levellingInstall && note.pending !== null) {
       const { pending: waitingFor } = note;
-      if (
-        levellingMs !== null ||
-        afterInstall() !== LEVEL_AFTER_INSTALL_NOT_YET ||
-        onlineMs - waitingFor.sinceOnlineMs >= DESTROY_ROUTE_WAIT_MS
-      ) {
+      const answer = levellingMs === null ? afterInstall() : null;
+      const pastBound = onlineMs - waitingFor.sinceOnlineMs >= LEVEL_AFTER_INSTALL_WAIT_MS;
+      if (levellingMs !== null || !levelAfterInstallNotYet(answer) || pastBound) {
         moments.push({ moment: waitingFor.moment, late: waitingFor.late, formed: formedBefore || formedNow });
         note = { ...note, pending: null };
         changed = true;
+        const why =
+          levellingMs !== null
+            ? null
+            : levelAfterInstallNotYet(answer)
+              ? `not to hand in ${formatDuration(LEVEL_AFTER_INSTALL_WAIT_MS)} online (${answer.notYet})`
+              : answer === null
+                ? "can't be made from the cycle's snapshots (the player's hacking figures or the BitNode unread, or no RAM)"
+                : null;
+        if (why !== null) {
+          this.#log(
+            `destroy estimate: the ${waitingFor.moment} in BN${facts.currentNode} takes the prior's D: levelling's ` +
+              `estimate after the install (#432) ${why}`,
+          );
+        }
       } else {
         levelWaiting = true;
         if (waiting !== null) {
           this.#log(
             `destroy estimate: the ${waiting.moment} in BN${facts.currentNode} waits for levelling's estimate after the ` +
-              `install (#432: a medium snapshot of the cycle), ${formatDuration(DESTROY_ROUTE_WAIT_MS)} online at most`,
+              `install (#432: ${answer.notYet}), ${formatDuration(LEVEL_AFTER_INSTALL_WAIT_MS)} online at most`,
           );
         }
       }
@@ -854,7 +893,7 @@ export class DestroyEstimateRule {
         levelFromMultipliersMs: priced ? (inputs.levelFromMultipliers?.() ?? null) : null,
         // After a levelling install (#432), before levelling's choice in the cycle: its own estimate at the multipliers
         // held; none (not to hand within the wait, not to be made, or the controller gives none), the prior's.
-        levelAfterInstallMs: redPillInstalled && moment === "install" && levellingMs === null ? afterInstallMs() : null,
+        levelAfterInstallMs: levellingInstall && moment === "install" && levellingMs === null ? afterInstallMs() : null,
         prior: note.prior,
         gang: route === "gang" ? destroyGangInputsOf(inputs.gang ?? null, formed, facts.lastAugReset) : null,
         blackOps: route === "blackOps" ? (inputs.blackOps ?? null) : null,
@@ -889,14 +928,16 @@ export class DestroyEstimateRule {
 }
 
 /**
- * When levelling first looked, among `events` (#360, a prior's D from before levelling): each `levellingChosen`, and
- * (#382's review) each estimate at levelling's moment, made while money waits for (d)'s income, before any choice.
+ * When levelling first looked, among `events` (#360, a prior's D from before levelling): each `levellingChosen`; each
+ * estimate at levelling's moment (#382's review: a brain before #432 made one while money waited for (d)'s income,
+ * before any choice); and (#432) each start of that wait, stored with no estimate, as none is made while money waits.
  */
 export function levellingLookTimesOf(events: readonly StoredEvent[]): number[] {
   return events
     .filter(
       (event) =>
         event.kind === LEVELLING_CHOSEN_EVENT_KIND ||
+        event.kind === LEVELLING_INCOME_AWAITED_EVENT_KIND ||
         (event.kind === DESTROY_ESTIMATED_EVENT_KIND &&
           (event.detail as { moment?: unknown } | null | undefined)?.moment === "levelling"),
     )

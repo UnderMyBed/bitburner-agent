@@ -925,7 +925,12 @@ describe("the levelling rule (#336)", () => {
     const fromMs = measuredMs + 10 * SECOND;
     batchFor(levelling, fromMs, 2 * MINUTE, { incomePerSecond: 1e7, expAt: (fromMs / 1000) * 10 });
     expect(levelling.mode()).toBe("batch");
-    expect(events.map((event) => (event as unknown as LevellingEvent).mode)).toEqual(["batch"]);
+    // The wait's start stored as levelling's look (#432), then the choice.
+    expect(events.map((event) => event.type)).toEqual([
+      LEVELLING_INCOME_AWAITED_EVENT_KIND,
+      LEVELLING_CHOSEN_EVENT_KIND,
+    ]);
+    expect(events.map((event) => (event as unknown as LevellingEvent).mode)).toEqual([undefined, "batch"]);
   });
 
   test("(d) (#382's review): from levelling mode, (d) once A6's ladder comes on offer, at the income kept", () => {
@@ -1288,7 +1293,7 @@ describe("the controller (#336): every branch that changes the hack loop, holds 
     expect(controller.levellingView().mode).toBe("install");
     // The install: the Agent goes (levelling back to money, as BN4.3's 09:18:18), and the new one's snapshots come in
     // the store's order: its first medium with only home rooted, its static, the cycle's first slow.
-    first.close();
+    first.dropFromGameSide();
     expect(controller.levellingView().mode).toBe("money");
     const second = connectAgent();
     const installedAt = 210 * SECOND;

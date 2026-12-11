@@ -34,18 +34,19 @@ import {
 } from "./destroy-estimate.ts";
 import { FACTION_WORK_CHOSEN_EVENT_KIND } from "./factions.ts";
 import { formatDuration } from "./gap-report.ts";
-import { LEVELLING_CHOSEN_EVENT_KIND } from "./levelling.ts";
+import { LEVELLING_CHOSEN_EVENT_KIND, LEVELLING_INCOME_AWAITED_EVENT_KIND } from "./levelling.ts";
 import type { SlowResetInfo, StoredEvent } from "./telemetry-store.ts";
 
 /**
  * The events the section reads beside the campaign's: the brain's estimates, A5's choices (the joins), and levelling's
- * choices (a prior's D from before levelling, #336, is cautious).
+ * choices and (#432) its waits for (d)'s income begun, its looks (a prior's D from before levelling, #336, is cautious).
  */
 export const DESTROY_ESTIMATE_REPORT_EVENT_KINDS = [
   ...CAMPAIGN_EVENT_KINDS,
   DESTROY_ESTIMATED_EVENT_KIND,
   FACTION_WORK_CHOSEN_EVENT_KIND,
   LEVELLING_CHOSEN_EVENT_KIND,
+  LEVELLING_INCOME_AWAITED_EVENT_KIND,
 ];
 
 /**

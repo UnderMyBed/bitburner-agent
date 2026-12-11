@@ -1408,7 +1408,7 @@ describe("BN2's route, the gang's (#357's slice 3)", () => {
     update(rule, 1, 0);
     update(rule, 2, 1, {}, BITWIRE);
     expect(log).toContain(
-      "destroy estimate: the start in BN2 dropped, still waiting for its figure at the next cycle (#357, #398)",
+      "destroy estimate: the start in BN2 dropped, still waiting for its figure at the next cycle (#357, #398, #432)",
     );
     update(rule, 3, 1, { timing: forming(13) }, BITWIRE);
     expect(events.map((each) => each.moment)).toEqual(["install"]);

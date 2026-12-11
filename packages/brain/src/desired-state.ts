@@ -155,6 +155,7 @@ import { type InvitationEvent, type InvitationInputs, InvitationRule, type Invit
 import { type BackupsBeforeIrreversibleIntents, IrreversibleIntentGates } from "./irreversible-gate.ts";
 import {
   type LevellingEvent,
+  type LevellingIncomeAwaitedEvent,
   type LevellingPlan,
   LevellingRule,
   type LevellingView,
@@ -314,6 +315,7 @@ export type RuleEvent =
   | InvitationEvent
   | BitNodeEndEvent
   | LevellingEvent
+  | LevellingIncomeAwaitedEvent
   | DestroyEstimateEvent
   | GangEvent
   | BladeburnerEvent
@@ -2291,7 +2293,12 @@ export class DesiredStateController {
       // D from m (#410): once The Red Pill's timing can price the route (its own moment), read only at a moment.
       redPillPriced: this.#augmentations.redPillPriced(),
       levelFromMultipliers: () => this.#augmentations.levelFromMultipliersMs(),
-      // D after a levelling install (#432): levelling's own estimate at the multipliers it left, from the snapshots now.
+      // D after a levelling install (#432): the cycle begun by levelling's choice of the install (the levelling rule,
+      // updated above in this pass, marks it at the cycle's first slow snapshot), and levelling's own estimate at the
+      // multipliers it left, from the snapshots now.
+      levellingInstall:
+        this.#levelling.levellingInstallCycle() !== null &&
+        this.#levelling.levellingInstallCycle() === resetTimeOf(this.#slowData, "lastAugReset"),
       levelAfterInstall: () =>
         levelAfterInstallMsOf({
           staticData: this.#staticData,
