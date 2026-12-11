@@ -13,7 +13,8 @@
 //   none, NiteSec joined again by a harness edit, and the brain forms the second gang, `createGang(NiteSec)` again.
 // - The run report across both BN2s: the gang's faction carried per BitNode (`GangFactionCarry`, keyed by
 //   `lastNodeReset`), the gang's checks (#354's silent stalls too), the time to the destroy (#362, by the gang's route
-//   since #357's slice 3: BN2.1's first look and levelling's first choice, BN2.2's start and the gang formed), and PASS.
+//   since #357's slice 3: BN2.1's first look (no levelling choice before its destroy, #432), BN2.2's start and the gang
+//   formed), and PASS.
 // One seed, as bn5-path's: a thin slice, no sweep.
 import {
   AGENT_SIM_EFFECTORS_GLOBAL,
@@ -292,9 +293,11 @@ test("BN2's end: the gang formed in BN2.1, the destroy held short of 15,000, the
   }
   // The time to the destroy (#362) by the gang's route (#357's slice 3), at 15,000. BN2.1: a first look at The Red Pill's
   // cycle (the harness installed it before the Agent), A and BC done, D none (nothing destroyed at 15,000 before: at
-  // least); then levelling's first choice, D its estimate, the whole measured. BN2.2: its start, waiting for τ_g, goes
-  // as the gang forms (NiteSec joined by the harness at once: τ_g never measured, A none), then the gang formed, A
-  // done, BC none while the fresh gang trains (the plan's time to earning said); D the prior's, BN2.1's, at 15,000.
+  // least); no levelling moment (#432: money waits for (d)'s income, 5 min at most, past BN2.1's few minutes here, so
+  // levelling makes no choice before the destroy, and the candidate it would take meanwhile is no plan's). BN2.2: its
+  // start, waiting for τ_g, goes as the gang forms (NiteSec joined by the harness at once: τ_g never measured, A none),
+  // then the gang formed, A done, BC none while the fresh gang trains (the plan's time to earning said); D the prior's,
+  // BN2.1's, at 15,000, cautious (no levelling choice before BN2.1's destroy: pre-#336).
   const estimates = stored(DESTROY_ESTIMATED_EVENT_KIND) as DestroyEstimateRecord[];
   const termsOf = (record: DestroyEstimateRecord | undefined) =>
     record?.terms.map((term) => [term.term, term.ms === null ? null : term.ms > 0 ? "some" : 0, term.label]);
@@ -305,7 +308,6 @@ test("BN2's end: the gang formed in BN2.1, the destroy held short of 15,000, the
   );
   expect(estimates.map((each) => [each.bitNode, each.moment, each.requiredLevel, each.atLeast])).toEqual([
     ["BN2.1", "first seen", 15_000, true],
-    ["BN2.1", "levelling", 15_000, false],
     ["BN2.2", "start", 15_000, true],
     ["BN2.2", "gang formed", 15_000, true],
   ]);
@@ -316,24 +318,18 @@ test("BN2's end: the gang formed in BN2.1, the destroy held short of 15,000, the
       ["D", null, "optimistic"],
     ],
     [
-      ["A", 0, "done"],
-      ["BC", 0, "done"],
-      ["D", "some", "either way"],
-    ],
-    [
       ["A", null, "optimistic"],
       ["BC", null, "optimistic"],
-      ["D", "some", "either way"],
+      ["D", "some", "cautious"],
     ],
     [
       ["A", 0, "done"],
       ["BC", null, "optimistic"],
-      ["D", "some", "either way"],
+      ["D", "some", "cautious"],
     ],
   ]);
-  expect(estimates[1]?.terms[2]?.source).toBe("levelling's chosen candidate (#336)");
-  expect(estimates[3]?.terms[2]?.source).toBe("the prior's (BN2.1)");
-  expect(estimates[3]?.terms[1]?.source).toMatch(/^with the gang: \(3\)'s estimate not made .*\(#374\): none$/);
+  expect(estimates[2]?.terms[2]?.source).toMatch(/^the prior's \(BN2\.1\), pre-#336/);
+  expect(estimates[2]?.terms[1]?.source).toMatch(/^with the gang: \(3\)'s estimate not made .*\(#374\): none$/);
   expect(brain.logLines.filter((line) => line.startsWith("destroy estimate: none in BitNode"))).toEqual([]);
   expect(failures).toEqual([]);
   expect(lines.at(-1)).toBe("Verdict: PASS");
