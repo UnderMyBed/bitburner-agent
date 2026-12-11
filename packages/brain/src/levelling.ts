@@ -34,6 +34,7 @@ import {
   hackingLevelOfExp,
   LEVEL_LOOP_RAM_GB,
   LEVELLING_CANDIDATES,
+  LEVELLING_REROOT_MS,
   type LevellingBatchPlan,
   type LevellingCandidate,
   type LevellingEstimates,
@@ -48,7 +49,9 @@ import {
   operationTimeMs,
   type SlowSnapshotData,
   type StaticSnapshotData,
+  shortestLevellingCandidate,
   threadsThatFit,
+  worldDaemonRequiredLevel,
 } from "@bitburner-agent/core";
 import type { RedPillLevellingFigures } from "./augmentations.ts";
 import { batcherMultsOf, hackingPlayerOf } from "./batcher.ts";
@@ -314,6 +317,43 @@ export function levellingInputsOf(
             batchingBoundSeconds: batch.batchingBoundSeconds ?? null,
           },
   };
+}
+
+/** What `levelAfterInstallMsOf` reads: the controller's snapshots now, and the BitNode's hacking multipliers. */
+export interface LevelAfterInstallInputs {
+  staticData: StaticSnapshotData | null;
+  mediumData: MediumSnapshotData | null;
+  mediumGameTimeMs: number | null;
+  slowData: SlowSnapshotData | null;
+  hacking: BitNodeHackingMultipliers;
+  /** More home keeps beside the Agent's reservation (#375), GB; absent, 0. */
+  homeAlsoKeptGb?: number;
+}
+
+/**
+ * D after a levelling install (#432), ms, for the time to the destroy (#360): levelling's own least estimate (core's
+ * `levellingEstimates` on `levellingFiguresOf`'s figures, as the rule scores) from the experience and the multipliers
+ * the install left, to w0r1d_d43m0n's level (`worldDaemonRequiredLevel`), plus its re-root (`LEVELLING_REROOT_MS`):
+ * the rule's own estimate a couple of minutes on, once w0r1d_d43m0n is rooted again, which until then doesn't apply.
+ * After an install the money's reset and A6 offers nothing yet, so (c) and (d) are none, (a)'s rate is measured afresh
+ * (none yet) and (b)'s factor too (1, optimistic). Null where it can't be made: a snapshot missing, a medium snapshot
+ * from before the install (the Agent's last before it: the old cycle's figures), or no candidate (no levelling target,
+ * no RAM). BN4.3's 09:18 install: 7,813 s, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
+ */
+export function levelAfterInstallMsOf(inputs: LevelAfterInstallInputs): number | null {
+  const { staticData, mediumData, mediumGameTimeMs, slowData } = inputs;
+  const info = slowData?.resetInfo;
+  const lastAugReset = info?.lastAugReset;
+  if (!isFiniteNumber(mediumGameTimeMs) || !isFiniteNumber(lastAugReset) || mediumGameTimeMs < lastAugReset)
+    return null;
+  if (!isFiniteNumber(info?.currentNode) || typeof info.ownedSF !== "object" || info.ownedSF === null) return null;
+  const figures = levellingFiguresOf(staticData, mediumData, slowData, inputs.hacking, inputs.homeAlsoKeptGb);
+  if (figures === null) return null;
+  const required = worldDaemonRequiredLevel(info.currentNode, info.ownedSF);
+  const estimates = levellingEstimates(levellingInputsOf(figures, required, null, null, 0));
+  const candidate = shortestLevellingCandidate(estimates);
+  const seconds = candidate === null ? null : estimates[candidate];
+  return seconds === null || Number.isNaN(seconds) ? null : LEVELLING_REROOT_MS + seconds * 1000;
 }
 
 /**
@@ -583,9 +623,10 @@ export interface LevellingView {
   lines: string[];
   /**
    * Money waiting for (d)'s income (#382's review, `LEVELLING_INCOME_WAIT_MS`), and the candidate the choice would
-   * take meanwhile with (d) left out (core's `chooseLevelling` from money): the time to the destroy (#360) takes its
-   * estimate, as levelling's first choice, since (d), once measured, can only shorten the one chosen. Absent, not
-   * waiting.
+   * take meanwhile with (d) left out (core's `chooseLevelling` from money), for the dashboard. The time to the destroy
+   * (#360) takes no estimate meanwhile (#432): the meanwhile candidate is never acted on (money is held), so it's no
+   * plan's (BN4.3's 08:34:45: (c) at the money in hand, 45 h, where the choice three minutes on was (d)'s 3.4 h).
+   * Absent, not waiting.
    */
   waitingForIncome?: boolean;
   meanwhile?: LevellingCandidate;

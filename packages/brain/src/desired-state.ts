@@ -158,6 +158,7 @@ import {
   type LevellingPlan,
   LevellingRule,
   type LevellingView,
+  levelAfterInstallMsOf,
   levellingFiguresOf,
   redPillLevellingFiguresOf,
 } from "./levelling.ts";
@@ -2290,6 +2291,16 @@ export class DesiredStateController {
       // D from m (#410): once The Red Pill's timing can price the route (its own moment), read only at a moment.
       redPillPriced: this.#augmentations.redPillPriced(),
       levelFromMultipliers: () => this.#augmentations.levelFromMultipliersMs(),
+      // D after a levelling install (#432): levelling's own estimate at the multipliers it left, from the snapshots now.
+      levelAfterInstall: () =>
+        levelAfterInstallMsOf({
+          staticData: this.#staticData,
+          mediumData: this.#mediumData,
+          mediumGameTimeMs: this.#mediumGameTimeMs,
+          slowData: this.#slowData,
+          hacking: bitNodeHackingOf(this.#slowData?.resetInfo?.currentNode).multipliers,
+          homeAlsoKeptGb: this.#homeAlsoKeptGb(),
+        }),
     });
     // The owner's queue and the brain's resets first, then the rules' intents (`#ruleIntents`, in its order). The
     // purchases before the backdoor: a `buy` never waits for its terminal action.

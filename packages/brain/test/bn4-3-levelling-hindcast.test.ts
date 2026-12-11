@@ -4,7 +4,7 @@
 // (levelling's meanwhile candidate while money waited for (d)'s income: (c) at the money in hand, NeuroFlux Governor ×4)
 // and 8 h 1 min at 09:18:21 (BN4.2's prior), against 2 h 31 min and 1 h 46 min left. Fixed: (d)'s 12,159 s, the first
 // choice, and levelling's own estimate after the install, 7,813 s.
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -19,12 +19,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { bitNodeHackingOf } from "../src/batcher.ts";
 import { STORE_FILE_NAME } from "../src/config.ts";
 import { type DestroyEstimateEvent, DestroyEstimateRule, levellingEstimateMs } from "../src/destroy-estimate.ts";
-import {
-  type LevellingView,
-  levelAfterInstallMsOf,
-  levellingFiguresOf,
-  levellingInputsOf,
-} from "../src/levelling.ts";
+import { type LevellingView, levelAfterInstallMsOf, levellingFiguresOf, levellingInputsOf } from "../src/levelling.ts";
 import { TelemetryStore } from "../src/telemetry-store.ts";
 
 interface Snapshot<Data> {

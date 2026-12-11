@@ -15,6 +15,10 @@
 //   A brain with no note for the BitNode records its first look "first seen" unless it's the store's first slow snapshot
 //   of the BitNode (the hindcast has that start or install); a save loaded,
 //   an earlier `lastAugReset`, isn't estimated again.
+// - Levelling (#432): its first choice is the choice made, not the candidate money holds on while it waits for (d)'s
+//   income (`levellingEstimateMs`); and after an install with The Red Pill installed, D is levelling's own estimate at
+//   the multipliers the install left plus the re-root (the controller's `levelAfterInstall`), so the install's estimate
+//   waits for the cycle's first medium snapshot, `DESTROY_ROUTE_WAIT_MS` online at most (past it, the prior's D).
 // - Daedalus's route (BN1, BN4, BN5), BN2's gang (#357's slice 3) and BN6's Black Ops (#398: core's
 //   `DESTROY_ESTIMATE_BITNODES`, `destroyRouteOf`): in another BitNode, no estimate, said once in the log.
 // - BN6, the Black Ops' route (#398): one term, BO, the route's time from the reading (the World Daemon's path's,
@@ -508,6 +512,13 @@ export interface DestroyEstimateInputs {
    * priced and before The Red Pill's install. Absent, none (the prior's D then).
    */
   levelFromMultipliers?: (() => number | null) | null;
+  /**
+   * D after a levelling install (#432, the levelling rule's `levelAfterInstallMsOf`): levelling's own estimate at the
+   * multipliers the install left, plus the re-root, ms, or null not to hand yet (no medium snapshot of the cycle);
+   * called only at an install's moment with The Red Pill installed, before levelling's choice in the cycle. Absent, none
+   * (the prior's D then, at once).
+   */
+  levelAfterInstall?: (() => number | null) | null;
 }
 
 interface ResetFacts {
@@ -646,6 +657,13 @@ export class DestroyEstimateRule {
     }
     const redPillInstalled = Object.hasOwn(facts.ownedAugs, THE_RED_PILL);
     const daedalus = factionReadingOf(inputs.slowData)?.state?.joined.find((faction) => faction.name === DAEDALUS);
+    // Levelling's chosen candidate's estimate (#336), and (#432) its estimate after an install, read once an update.
+    const levellingMs = levellingEstimateMs(inputs.levelling);
+    let afterInstallRead: { ms: number | null } | null = null;
+    const afterInstall = () => {
+      afterInstallRead ??= { ms: inputs.levelAfterInstall?.() ?? null };
+      return afterInstallRead.ms;
+    };
     // Each estimate to make: its moment, `late` (an install the brain saw late: down at it, its first slow snapshot
     // more than a slow gap after it), and in BN2 whether the gang had formed for it.
     const moments: { moment: DestroyMoment; late: boolean; formed: boolean }[] = [];
@@ -679,15 +697,51 @@ export class DestroyEstimateRule {
       changed = true;
       // BN2 short of The Red Pill, or BN6 before the division's reading (#398): it waits for its route's figure, kept in
       // the note (a restart keeps it).
-      if ((route === "gang" && !redPillInstalled) || (route === "blackOps" && (inputs.blackOps ?? null) === null)) {
+      // After an install with The Red Pill installed (#432), before levelling's choice in the cycle: D is levelling's own
+      // estimate at the multipliers the install left, made from the cycle's first medium snapshot, which comes after
+      // its first slow one (the Agent restarted with the install): it waits for it, below.
+      const levelWait =
+        route !== "blackOps" &&
+        moment === "install" &&
+        redPillInstalled &&
+        levellingMs === null &&
+        (inputs.levelAfterInstall ?? null) !== null;
+      if (
+        (route === "gang" && !redPillInstalled) ||
+        (route === "blackOps" && (inputs.blackOps ?? null) === null) ||
+        levelWait
+      ) {
         waiting = { moment, late, sinceOnlineMs: onlineMs };
         note = { ...note, pending: waiting };
       } else moments.push({ moment, late, formed: formedBefore || formedNow });
     }
+    // After a levelling install (#432): the cycle's estimate waiting goes once levelling's figure is to hand (its
+    // estimate after the install, or its choice), or its bound is past (then with the prior's D, said in its source).
+    let levelWaiting = false;
+    if (route !== "blackOps" && redPillInstalled && note.pending !== null) {
+      const { pending: waitingFor } = note;
+      if (
+        levellingMs !== null ||
+        afterInstall() !== null ||
+        onlineMs - waitingFor.sinceOnlineMs >= DESTROY_ROUTE_WAIT_MS
+      ) {
+        moments.push({ moment: waitingFor.moment, late: waitingFor.late, formed: formedBefore || formedNow });
+        note = { ...note, pending: null };
+        changed = true;
+      } else {
+        levelWaiting = true;
+        if (waiting !== null) {
+          this.#log(
+            `destroy estimate: the ${waiting.moment} in BN${facts.currentNode} waits for levelling's estimate after the ` +
+              `install (#432: a medium snapshot of the cycle), ${formatDuration(DESTROY_ROUTE_WAIT_MS)} online at most`,
+          );
+        }
+      }
+    }
     // BN2: the cycle's estimate waiting goes once its figure is in (τ_g before the gang, (3)'s with it), The Red Pill is
     // installed, or its bound is past; or, as it stood before the gang, once the gang forms.
     const pending = note.pending;
-    if (route === "gang" && pending !== null) {
+    if (route === "gang" && pending !== null && !levelWaiting) {
       const formed = formedBefore || formedNow;
       const figures = destroyGangInputsOf(inputs.gang ?? null, formed, facts.lastAugReset);
       // τ_g finite (A6 measures it over the rate's whole window; none still at the bound is never, loudly); the gang's
@@ -759,7 +813,6 @@ export class DestroyEstimateRule {
       changed = true;
     }
     // Levelling's first choice; at a cycle's first estimate that already has it as D, no second with the same figures.
-    const levellingMs = levellingEstimateMs(inputs.levelling);
     if (redPillInstalled && !note.levelled && levellingMs !== null) {
       if (moments.length === 0) moments.push({ moment: "levelling", late: false, formed: formedBefore || formedNow });
       note = { ...note, levelled: true };
@@ -793,6 +846,9 @@ export class DestroyEstimateRule {
         // measured), its least: earlier, the prior's (at Daedalus joined and the donations install's first snapshot, no
         // income yet and no donations: levelling mode's 2.5e9 h in BN4.3). The Red Pill installed, levelling's choice.
         levelFromMultipliersMs: priced ? (inputs.levelFromMultipliers?.() ?? null) : null,
+        // After a levelling install (#432), before levelling's choice in the cycle: its own estimate at the multipliers
+        // held; null (not to hand within the wait, or the controller gives none), the prior's.
+        levelAfterInstallMs: redPillInstalled && moment === "install" && levellingMs === null ? afterInstall() : null,
         prior: note.prior,
         gang: route === "gang" ? destroyGangInputsOf(inputs.gang ?? null, formed, facts.lastAugReset) : null,
         blackOps: route === "blackOps" ? (inputs.blackOps ?? null) : null,
@@ -842,11 +898,12 @@ export function levellingLookTimesOf(events: readonly StoredEvent[]): number[] {
 }
 
 /**
- * Levelling's chosen candidate's estimate (#336), ms, once it applies and has one; Infinity where it's never. While
- * money waits for (d)'s income (#382's review), the candidate the choice would take meanwhile with (d) left out.
+ * Levelling's chosen candidate's estimate (#336), ms, once it applies and has one; Infinity where it's never. None
+ * while money waits for (d)'s income (#382's review, #432): the candidate the choice would take meanwhile is never acted
+ * on, so levelling's moment waits for the choice made with (d) weighed, 5 minutes at most (`LEVELLING_INCOME_WAIT_MS`).
  */
 export function levellingEstimateMs(view: LevellingView): number | null {
-  const candidate = view.waitingForIncome === true ? (view.meanwhile ?? view.mode) : view.mode;
-  const seconds = view.applies ? (view.estimates?.[candidate] ?? null) : null;
+  if (view.waitingForIncome === true) return null;
+  const seconds = view.applies ? (view.estimates?.[view.mode] ?? null) : null;
   return seconds === null || Number.isNaN(seconds) ? null : seconds * 1000;
 }

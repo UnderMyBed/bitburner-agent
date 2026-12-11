@@ -324,9 +324,8 @@ describe("levelling mode's figures (#336)", () => {
     // The same functions levelling's rule scores with (core's `levellingEstimates` on `levellingFiguresOf`'s figures):
     // after an install the money's reset and A6 offers none, so (c) and (d) are none, and (a)'s rate is measured afresh.
     const figures = levellingFiguresOf(STATIC, medium({ level: 1 }), slow({ lastAugReset: installedAt }), BN1_HACKING);
-    const level = levellingEstimates(
-      levellingInputsOf(figures as NonNullable<typeof figures>, 3000, null, null, 0),
-    ).level as number;
+    const level = levellingEstimates(levellingInputsOf(figures as NonNullable<typeof figures>, 3000, null, null, 0))
+      .level as number;
     expect(level).toBeGreaterThan(0);
     expect(at(installedAt + 10 * SECOND)).toBeCloseTo(LEVELLING_REROOT_MS + level * 1000, 3);
     // A medium snapshot from before the install (the Agent's last before it): none, as its figures are the old cycle's.
