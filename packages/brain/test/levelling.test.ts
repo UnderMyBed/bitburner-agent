@@ -25,6 +25,7 @@ import {
   LEVELLING_INSTALL_MS,
   LEVELLING_REROOT_MS,
   type LevellingEstimates,
+  levellingEstimates,
   levellingInstallMultipliers,
   levellingPreparationMs,
   type MediumSnapshotData,
@@ -56,6 +57,7 @@ import {
   LevellingRule,
   type LevellingRuleInputs,
   LevelOnlyClock,
+  levelAfterInstallMsOf,
   levelAllThatsLeft,
   levellingFiguresOf,
   levellingHopelessFailure,
@@ -307,6 +309,30 @@ describe("levelling mode's figures (#336)", () => {
     expect(levellingInputsOf(figures, 3000, null, null, null, set).install).toBeNull();
     expect(levellingInputsOf(figures, 3000, null, null, 0, ["Combat Rib I"]).install).toBeNull();
     expect(levellingInputsOf(figures, 3000, null, null, 0).install).toBeNull();
+  });
+
+  test("D after a levelling install (#432): levelling's least estimate from the experience held, plus the re-root", () => {
+    const installedAt = 5 * MINUTE;
+    const at = (mediumGameTimeMs: number | null, more: { staticData?: StaticSnapshotData | null } = {}) =>
+      levelAfterInstallMsOf({
+        staticData: more.staticData === undefined ? STATIC : more.staticData,
+        mediumData: medium({ level: 1 }),
+        mediumGameTimeMs,
+        slowData: slow({ lastAugReset: installedAt }),
+        hacking: BN1_HACKING,
+      });
+    // The same functions levelling's rule scores with (core's `levellingEstimates` on `levellingFiguresOf`'s figures):
+    // after an install the money's reset and A6 offers none, so (c) and (d) are none, and (a)'s rate is measured afresh.
+    const figures = levellingFiguresOf(STATIC, medium({ level: 1 }), slow({ lastAugReset: installedAt }), BN1_HACKING);
+    const level = levellingEstimates(
+      levellingInputsOf(figures as NonNullable<typeof figures>, 3000, null, null, 0),
+    ).level as number;
+    expect(level).toBeGreaterThan(0);
+    expect(at(installedAt + 10 * SECOND)).toBeCloseTo(LEVELLING_REROOT_MS + level * 1000, 3);
+    // A medium snapshot from before the install (the Agent's last before it): none, as its figures are the old cycle's.
+    expect(at(installedAt - 10 * SECOND)).toBeNull();
+    expect(at(null)).toBeNull();
+    expect(at(installedAt + 10 * SECOND, { staticData: null })).toBeNull();
   });
 
   test("the estimates in words: hours to a tenth, past a million hours 3 figures (#355's review), never, none", () => {
@@ -995,10 +1021,10 @@ describe("the levelling rule (#336)", () => {
     batchFor(flat, 0, measuredMs, { incomePerSecond: 0 });
     expect(flat.mode()).toBe("money");
     expect(flat.view().estimates?.batch).toBeNull();
-    // Waiting: the time to the destroy (#360) takes the candidate the choice would take meanwhile, (d) left out:
-    // levelling mode here, its estimate.
+    // Waiting: the dashboard shows the candidate the choice would take meanwhile, (d) left out; the time to the destroy
+    // (#360) takes none (#432: no plan the brain would follow, BN4.3's 45 h at 08:34:45 against (d)'s 3.4 h).
     expect(flat.view()).toMatchObject({ waitingForIncome: true, meanwhile: "level" });
-    expect(levellingEstimateMs(flat.view())).toBe((flat.view().estimates?.level as number) * 1000);
+    expect(levellingEstimateMs(flat.view())).toBeNull();
     expect(flat.view().lines.at(-1)).toBe("  money waits for (d)'s income: none measured yet (5 min at most, #382)");
     batchFor(flat, measuredMs + 10 * SECOND, LEVELLING_INCOME_WAIT_MS - 20 * SECOND, {
       incomePerSecond: 0,

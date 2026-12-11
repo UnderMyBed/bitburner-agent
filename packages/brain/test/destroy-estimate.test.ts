@@ -687,6 +687,76 @@ describe("the brain's rule (#360)", () => {
     expect(d()).toMatchObject({ ms: 20 * MINUTE });
   });
 
+  test("levelling's first choice (#432): none while money waits for (d)'s income, the choice made after it", () => {
+    const { rule, events } = ruleOf();
+    update(rule, 1, 0, 0);
+    update(rule, 2, 1, 36, { redPill: true });
+    const at = (minute: number, view: LevellingView) =>
+      rule.update({
+        slowData: slow(minute, resetInfo(0, 1, 1, { 1: 2 }, augs(36, { redPill: true }))),
+        slowGameTimeMs: m(minute),
+        slowAtMs: m(minute),
+        factionChoice: null,
+        levelling: view,
+        nowMs: m(minute),
+      });
+    // BN4.3's 08:34:45: the meanwhile candidate, (c) at the money in hand (45 h), is no plan the brain follows.
+    at(3, { ...levellingView(45 * 3600), waitingForIncome: true, meanwhile: "money" });
+    expect(events.map((each) => each.moment)).toEqual(["start", "install"]);
+    // 08:37:45: the first choice with (d) weighed, 3.4 h.
+    at(4, { ...levellingView(12_159), mode: "money" });
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling"]);
+    expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 12_159_000, source: "levelling's chosen candidate (#336)" });
+  });
+
+  test("after a levelling install (#432): the estimate waits for levelling's figure, D is it; past the bound, the prior", () => {
+    const { rule, events, log } = ruleOf();
+    let figure: number | null = null;
+    let reads = 0;
+    const at = (minute: number, aug: number, levelling?: number) =>
+      rule.update({
+        slowData: slow(minute, resetInfo(0, aug, 1, { 1: 2 }, augs(36, { redPill: true }))),
+        slowGameTimeMs: m(minute),
+        slowAtMs: m(minute),
+        factionChoice: null,
+        levelling: levellingView(levelling),
+        nowMs: m(minute),
+        levelAfterInstall: () => {
+          reads += 1;
+          return figure;
+        },
+      });
+    update(rule, 1, 0, 0);
+    // An install with The Red Pill installed (BN4.3's 09:18:21): no medium snapshot of the cycle yet, so it waits,
+    // said once.
+    at(3, 2);
+    at(4, 2);
+    expect(events.map((each) => each.moment)).toEqual(["start"]);
+    expect(log.filter((line) => line.includes("waits for levelling's estimate after the install"))).toHaveLength(1);
+    // The first medium snapshot of the cycle (09:18:31): D levelling's own estimate there, 7,813 s, not the prior's.
+    figure = 7_813_000;
+    at(5, 2);
+    expect(events.map((each) => [each.moment, each.stage, each.late])).toEqual([
+      ["start", "start", false],
+      ["install", "The Red Pill installed", false],
+    ]);
+    expect(events.at(-1)?.terms[2]).toMatchObject({
+      ms: 7_813_000,
+      source: expect.stringMatching(/^levelling's estimate after the install \(#432\)/),
+    });
+    // Levelling's own choice later in the cycle: no further read of the figure.
+    const before = reads;
+    at(6, 2, 600);
+    at(7, 2, 540);
+    expect(reads).toBe(before);
+    // An install whose figure never comes: the wait's bound (13 min online), then the prior's, said in its source.
+    figure = null;
+    for (let minute = 11; minute <= 25; minute++) at(minute, 10);
+    expect(events.map((each) => each.moment)).toEqual(["start", "install", "levelling", "install"]);
+    expect(events.at(-1)?.terms[2]).toMatchObject({ ms: 3 * MINUTE });
+    expect(events.at(-1)?.terms[2]?.source).toMatch(/^the prior's \(BN1\.2\)/);
+  });
+
   test("once across a restart: the note carries the moments, the clock and the last estimate", () => {
     const first = ruleOf();
     for (let minute = 1; minute <= 5; minute++) update(first.rule, minute, 0, 0);
