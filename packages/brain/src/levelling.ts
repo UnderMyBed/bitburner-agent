@@ -370,8 +370,9 @@ export interface LevelAfterInstallInputs {
  * Agent), the medium snapshot the old cycle's, or no levelling target rooted yet. The new Agent's first medium snapshot
  * has only home rooted, and it roots the network in its first seconds: of the store's six installs with The Red Pill
  * installed, the two of levelling's choice (2026-11-11 15:07:06, 2026-11-15 09:18:21) and three of The Red Pill's own
- * had it at the next medium snapshot, 10 s on; BN1.4's own (2026-11-08 22:31:08) had none within the minute. Null where the cycle's snapshots can't make it: the player's hacking figures unread, the BitNode or its
- * Source-Files unread, or no candidate with a target rooted (no RAM). BN4.3's 09:18 install: not yet at the slow
+ * had it at the next medium snapshot, 10 s on; BN1.4's own (2026-11-08 22:31:08) had none within the minute. Null
+ * where the cycle's snapshots can't make it: the player's hacking figures unread, the BitNode or its Source-Files
+ * unread, or no candidate with a target rooted (no RAM). BN4.3's 09:18 install: not yet at the slow
  * snapshot (.664, only home rooted), 7,813 s at 09:18:31, against 1 h 46 min left; the prior's 8 h 1 min was recorded.
  */
 export function levelAfterInstallMsOf(inputs: LevelAfterInstallInputs): number | null | LevelAfterInstallNotYet {
@@ -696,11 +697,12 @@ export class LevellingRule {
   #fit: { measured: number; predicted: number; factor: number } | null = null;
   #lastAugReset: number | null = null;
   /**
-   * The cycle (its `lastAugReset`) in which levelling last chose the install (#432): kept through the switches that are
-   * no choice (the Agent gone with the install, so the level no longer reads as all that's left), cleared by a choice
-   * of another candidate. And the cycle an install of its choice began, or null (the last install not levelling's: The
-   * Red Pill's own, or A6's). A brain restarted across the install doesn't know it: the time to the destroy takes the
-   * prior's D then.
+   * The cycle (its `lastAugReset`) in which levelling last chose the install (#432): kept through any switch that isn't
+   * a choice (the Agent gone with the install, so the level no longer reads as all that's left, among them), cleared by
+   * a choice of another candidate. And the cycle an install of its choice began, or null (the last install not
+   * levelling's: The Red Pill's own, or A6's). A brain restarted across the install, before the cycle's first slow
+   * snapshot, doesn't know it: the time to the destroy takes the prior's D then (one restarted mid-wait keeps the
+   * wait, the destroy rule's note).
    */
   #installChosenIn: number | null = null;
   #levellingInstallCycle: number | null = null;

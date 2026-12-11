@@ -401,17 +401,25 @@ interface DestroyNote {
    * (#378's review). Absent in an earlier note: not.
    */
   gangFormed: boolean | null;
-  /** BN2 (#357): the cycle's estimate waiting for its route's figure, or null. Absent in an earlier note: none. */
+  /**
+   * The cycle's estimate waiting for its route's figure (BN2, #357; BN6 and BN7, #398) or for levelling's after its
+   * install (#432), or null. Absent in an earlier note: none.
+   */
   pending: PendingMoment | null;
   /** BN6 (#398): the Black Ops done as last read, or null unread. Absent in an earlier note: unread. */
   blackOpsDone: number | null;
 }
 
-/** A cycle's estimate waiting in BN2 (#357): its moment, `late` as its first slow snapshot had it, and since when. */
+/**
+ * A cycle's estimate waiting: its moment, `late` as its first slow snapshot had it, and since when; `levelling` true
+ * where it waits for levelling's estimate after an install of its choice (#432): released on that, as a restarted
+ * brain's levelling rule no longer knows the install was its own. Absent in an earlier note: a route's wait.
+ */
 interface PendingMoment {
   moment: DestroyMoment;
   late: boolean;
   sinceOnlineMs: number;
+  levelling?: boolean;
 }
 
 const isPending = (value: unknown): value is PendingMoment => {
@@ -420,7 +428,8 @@ const isPending = (value: unknown): value is PendingMoment => {
     typeof pending?.moment === "string" &&
     MOMENTS.includes(pending.moment) &&
     typeof pending.late === "boolean" &&
-    isFiniteNumber(pending.sinceOnlineMs)
+    isFiniteNumber(pending.sinceOnlineMs) &&
+    (pending.levelling === undefined || typeof pending.levelling === "boolean")
   );
 };
 
@@ -537,6 +546,8 @@ export interface DestroyEstimateInputs {
   /**
    * The cycle began with an install of levelling's choice (#432, the levelling rule's `levellingInstallCycle`). Absent
    * or false, not: The Red Pill's own install, or A6's, keeps the prior's D (ruling 1: "after a levelling install").
+   * Read only at the cycle's first slow snapshot, where the install's wait begins; the wait, in the note, is released on
+   * its own (a restarted brain's levelling rule no longer knows the install was its own).
    */
   levellingInstall?: boolean;
   /**
@@ -628,6 +639,13 @@ export class DestroyEstimateRule {
     let seenBefore = false;
     this.#seenThisRun = true;
     if (note === null || note.lastNodeReset !== facts.lastNodeReset) {
+      // An estimate still waiting is dropped, said (decision 45): its BitNode is over.
+      if (note?.pending != null) {
+        this.#log(
+          `destroy estimate: the ${note.pending.moment} dropped, still waiting for its figure at the BitNode's end ` +
+            "(#357, #398, #432)",
+        );
+      }
       const seed = this.#seedOf({
         receivedAtMs: inputs.slowAtMs ?? slowGameTimeMs,
         gameTimeMs: slowGameTimeMs,
@@ -699,7 +717,8 @@ export class DestroyEstimateRule {
     };
     // Each estimate to make: its moment, `late` (an install the brain saw late: down at it, its first slow snapshot
     // more than a slow gap after it), and in BN2 whether the gang had formed for it.
-    const moments: { moment: DestroyMoment; late: boolean; formed: boolean }[] = [];
+    // `levelling`: the install's estimate after levelling's wait (#432), D levelling's own estimate after it.
+    const moments: { moment: DestroyMoment; late: boolean; formed: boolean; levelling?: boolean }[] = [];
     // BN2 (#357): the gang formed, the note's (an install keeps it) or the gang rule's now. Unknown since a first look
     // with the gang unread: the first reading says, with no moment of its own (it may have formed long before).
     const formedNow = route === "gang" && inputs.gang?.formed === true;
@@ -744,19 +763,25 @@ export class DestroyEstimateRule {
         (route === "blackOps" && (inputs.blackOps ?? null) === null) ||
         levelWait
       ) {
-        waiting = { moment, late, sinceOnlineMs: onlineMs };
+        waiting = { moment, late, sinceOnlineMs: onlineMs, ...(levelWait ? { levelling: true } : {}) };
         note = { ...note, pending: waiting };
       } else moments.push({ moment, late, formed: formedBefore || formedNow });
     }
     // After a levelling install (#432): the cycle's estimate waiting goes with levelling's figure, once levelling has
     // chosen, or with the prior's D where none can be made from the cycle's snapshots or the bound is past (said why).
+    // Released on the note's wait, not on the levelling rule's mark: a brain restarted mid-wait keeps the wait.
     let levelWaiting = false;
-    if (route !== "blackOps" && levellingInstall && note.pending !== null) {
+    if (route !== "blackOps" && note.pending?.levelling === true) {
       const { pending: waitingFor } = note;
       const answer = levellingMs === null ? afterInstall() : null;
       const pastBound = onlineMs - waitingFor.sinceOnlineMs >= LEVEL_AFTER_INSTALL_WAIT_MS;
       if (levellingMs !== null || !levelAfterInstallNotYet(answer) || pastBound) {
-        moments.push({ moment: waitingFor.moment, late: waitingFor.late, formed: formedBefore || formedNow });
+        moments.push({
+          moment: waitingFor.moment,
+          late: waitingFor.late,
+          formed: formedBefore || formedNow,
+          levelling: true,
+        });
         note = { ...note, pending: null };
         changed = true;
         const why =
@@ -863,7 +888,7 @@ export class DestroyEstimateRule {
       note = { ...note, levelled: true };
       changed = true;
     }
-    for (const { moment, late, formed } of moments) {
+    for (const { moment, late, formed, levelling } of moments) {
       const favourUnlocked =
         daedalus !== undefined &&
         donationsUnlocked(daedalus.favor, augmentationBitNodeMultipliers(facts.currentNode, facts.ownedSF));
@@ -893,7 +918,7 @@ export class DestroyEstimateRule {
         levelFromMultipliersMs: priced ? (inputs.levelFromMultipliers?.() ?? null) : null,
         // After a levelling install (#432), before levelling's choice in the cycle: its own estimate at the multipliers
         // held; none (not to hand within the wait, not to be made, or the controller gives none), the prior's.
-        levelAfterInstallMs: levellingInstall && moment === "install" && levellingMs === null ? afterInstallMs() : null,
+        levelAfterInstallMs: levelling === true && levellingMs === null ? afterInstallMs() : null,
         prior: note.prior,
         gang: route === "gang" ? destroyGangInputsOf(inputs.gang ?? null, formed, facts.lastAugReset) : null,
         blackOps: route === "blackOps" ? (inputs.blackOps ?? null) : null,
