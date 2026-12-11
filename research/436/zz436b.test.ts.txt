@@ -549,6 +549,43 @@ describe("#436", () => {
         }
       }
     }
+    if (PART === "sf10gate") {
+      // sf10min's sets on the gate's 10 seed series, and their price bought in one install (dearest first).
+      const g = globalThis as { __I436_SLEEVES?: number };
+      const SERIES = Array.from({ length: 10 }, (_, k) => bladeburnerReplaySeedOf(Date.UTC(2026, 0, 1) + k * 600_000));
+      const NINE = [
+        "Wired Reflexes",
+        "LuminCloaking-V1 Skin Implant",
+        "Combat Rib I",
+        "LuminCloaking-V2 Skin Implant",
+        "Augmented Targeting I",
+        "DermaForce Particle Barrier",
+        "HemoRecirculator",
+        "Augmented Targeting II",
+        "Bionic Spine",
+      ];
+      const sets: [string, number, string[]][] = [
+        ["SF10.1, the nine", 1, NINE],
+        ["SF10.1, the nine + INFRARET + Combat Rib II", 1, [...NINE, "INFRARET Enhancement", "Combat Rib II"]],
+        ["SF10.2, the nine", 2, NINE],
+        ["SF10.3, the nine", 3, NINE],
+        ["SF10.1, the nine but Bionic Spine", 1, NINE.slice(0, 8)],
+      ];
+      for (const [label, n, augs] of sets) {
+        g.__I436_SLEEVES = n;
+        try {
+          const p = priced({ bitNode: 6, augs });
+          const onSeries = SERIES.map((seed) => blackOpsRouteOnSeries(p.route, seed));
+          const used = onSeries.filter((x) => x.replays?.used);
+          const span = used.length > 0 ? `${h(p.training + Math.min(...used.map((x) => x.seconds)))}–${h(p.training + Math.max(...used.map((x) => x.seconds)))} h` : "none";
+          const sorted = [...augs].sort((a, b) => (AUGMENTATIONS[b]?.baseMoneyCost ?? 0) - (AUGMENTATIONS[a]?.baseMoneyCost ?? 0));
+          const money = purchaseSequenceCost(sorted, { installed: {}, queued: [], sourceFile11Level: 0, bitNodeMultipliers: { AugmentationMoneyCost: 1, AugmentationRepCost: 1 } }).money;
+          say(`${line(`G ${label}`, p)}; the gate on 10 series: used on ${used.length}/10 (at the fallback ${onSeries.map((x) => x.replays?.replaysWithFallback ?? -1).join(",")}), used figures ${span}; bought in one install $${(money / 1e9).toFixed(2)}b`);
+        } finally {
+          g.__I436_SLEEVES = 0;
+        }
+      }
+    }
     if (PART === "sleeves2") {
       // Sleeves with no install at all (no shop: its money not needed), and BN7 at its later entry with the shop.
       for (const n of [1, 3])
